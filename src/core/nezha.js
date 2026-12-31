@@ -120,12 +120,116 @@ function clamp(n, lo, hi) {
   return Math.min(Math.max(n, lo), hi);
 }
 
+function positiveCount(value) {
+  if (value == null || value === '') return 0;
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) return Math.round(n);
+  const m = /(\d+)/.exec(String(value));
+  if (!m) return 0;
+  const parsed = parseInt(m[1], 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function cpuEntries(host) {
+  const value = host && host.cpu;
+  if (Array.isArray(value)) {
+    return value.map(item => (item == null ? '' : String(item).trim())).filter(Boolean);
+  }
+  if (typeof value === 'string' && value.trim()) return [value.trim()];
+  return [];
+}
+
+function cpuEntryCores(text) {
+  const patterns = [
+    /(\d+)\s*(?:Virtual|Physical)\s*Cores?/i,
+    /\b(\d+)\s*(?:v?CPUs?|Cores?)\b/i,
+    /(?:^|\s)(\d+)\s*核/
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (!match) continue;
+    const count = parseInt(match[1], 10);
+    if (Number.isFinite(count) && count > 0) return count;
+  }
+  return 0;
+}
+
+/**
+ * 解析真实 CPU 核数：
+ * 1) host.cpu 数组/字符串逐项匹配 Virtual/Physical Core、vCPU/Core、N 核；多项各自带核数时求和；
+ * 2) 多条无数字后缀的 host.cpu 条目按条目数推断（双路同型号）；
+ * 3) 回退 host.cores / host.core / host.cpu_cores / state.cpucore / raw.cpucore / raw.cores；
+ * 4) 仍无法判断时仅兜底 1 核，绝不硬编码 4 核。
+ */
+function parseCpuCores(host, state, raw) {
+  const entries = cpuEntries(host);
+  let counted = 0;
+  let sum = 0;
+  for (const entry of entries) {
+    const count = cpuEntryCores(entry);
+    if (count > 0) {
+      counted += 1;
+      sum += count;
+    }
+  }
+  if (counted > 0) return Math.max(1, sum);
+  if (entries.length > 1) return entries.length;
+
+  const fallbacks = [
+    host && host.cores,
+    host && host.core,
+    host && host.cpu_cores,
+    state && state.cpucore,
+    raw && raw.cpucore,
+    raw && raw.cores
+  ];
+  for (const value of fallbacks) {
+    const count = positiveCount(value);
+    if (count > 0) return count;
+  }
+  return 1;
+}
+
+function cpuEntryModel(text) {
+  return text
+    .replace(/\s+\d+\s*(?:Virtual|Physical)\s*Cores?\b.*$/i, '')
+    .replace(/\s+\d+\s*(?:v?CPUs?|Cores?)\b.*$/i, '')
+    .replace(/\s+\d+\s*核.*$/, '')
+    .trim();
+}
+
+function parseCpuModel(host, raw) {
+  const models = [];
+  const seen = new Set();
+  for (const entry of cpuEntries(host)) {
+    const model = cpuEntryModel(entry) || entry;
+    const key = model.toLowerCase();
+    if (model && !seen.has(key)) {
+      seen.add(key);
+      models.push(model);
+    }
+  }
+  if (models.length) return models.join(' + ');
+  const candidates = [
+    host && host.cpu_model,
+    host && host.cpuModel,
+    raw && raw.cpu_model,
+    raw && raw.cpuModel,
+    raw && raw.processor
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
 function normalizeServer(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object') return null;
   const id = raw.id ?? raw.server_id ?? raw.serverId;
   if (id == null) return null;
   const host = raw.host && typeof raw.host === 'object' ? raw.host : {};
-  const state = Object.assign({}, raw, raw.state && typeof raw.state === 'object' ? raw.state : {});
+  const rawState = raw.state && typeof raw.state === 'object' ? Object.assign({}, raw.state) : {};
+  const state = Object.assign({}, raw, rawState);
   const cpuRaw = state.cpu ?? raw.cpu;
   let cpu = 0;
   if (Array.isArray(cpuRaw)) {
@@ -146,8 +250,10 @@ function normalizeServer(raw, now = Date.now()) {
     host.disk_total ?? host.disktotal ?? host.diskTotal
   );
   const diskUsed = num(state.disk_used ?? raw.disk_used ?? raw.diskUsed);
-  const cores = Math.max(1, Math.round(num(host.core ?? state.cpucore ?? raw.cpucore ?? raw.cores, 1)));
-  const load1 = num(state.load_1 ?? state.load1 ?? raw.load_1 ?? raw.load1);
+  const cores = parseCpuCores(host, state, raw);
+  const load1 = Math.max(0, num(state.load_1 ?? state.load1 ?? raw.load_1 ?? raw.load1));
+  const load5 = Math.max(0, num(state.load_5 ?? state.load5 ?? raw.load_5 ?? raw.load5));
+  const load15 = Math.max(0, num(state.load_15 ?? state.load15 ?? raw.load_15 ?? raw.load15));
   const lastActive = toMs(state.last_active ?? raw.last_active ?? raw.lastActive ??
     (raw.state && raw.state.last_active != null ? raw.state.last_active : null));
   const explicitOnline = typeof state.online === 'boolean' ? state.online
@@ -171,7 +277,14 @@ function normalizeServer(raw, now = Date.now()) {
   const platformVersion = String(host.platform_version || raw.platform_version || '');
   const arch = String(host.arch || raw.arch || '');
   const virtualization = String(host.virtualization || raw.virtualization || raw.virtualization_type || raw.virt || '');
-  const cpuModel = String(host.cpu || raw.cpu_model || raw.cpuModel || raw.processor || '');
+  const cpuModel = parseCpuModel(host, raw);
+  // 保存归一化的原始快照：后续增量合并只基于原始字段，避免上一帧的扁平结果污染新帧。
+  const rawHost = Object.assign({}, host);
+  const rawBase = {};
+  for (const key of Object.keys(raw)) {
+    if (key === 'host' || key === 'state') continue;
+    rawBase[key] = raw[key];
+  }
   return {
     id: String(id),
     name: String(raw.name || host.name || raw.display_name || `节点 ${id}`),
@@ -189,6 +302,8 @@ function normalizeServer(raw, now = Date.now()) {
     mem: pct(memUsed, memTotal),
     disk: pct(diskUsed, diskTotal),
     load1,
+    load5,
+    load15,
     loadPct: clamp(load1 / cores * 100, 0, 100),
     memUsed,
     memTotal,
@@ -205,6 +320,9 @@ function normalizeServer(raw, now = Date.now()) {
     udp: Math.max(0, num(state.udp_conn_count ?? state.udp ?? raw.udp_conn_count)),
     process: Math.max(0, num(state.process_count ?? state.process ?? raw.process_count)),
     cores,
+    rawHost,
+    rawState,
+    rawBase,
     lastActive,
     online: explicitOnline === false ? false
       : (lastActive != null ? now - lastActive <= OFFLINE_MS : explicitOnline === true),
@@ -225,10 +343,19 @@ function mergeServers(existing, incoming, { now = Date.now(), full = false } = {
     if (id == null) continue;
     const key = String(id);
     const previous = oldMap.get(key);
-    const mergedPatch = previous ? Object.assign({}, previous, raw) : raw;
+    let mergedPatch;
     if (previous) {
-      mergedPatch.state = Object.assign({}, previous.state || {}, raw.state || {});
-      mergedPatch.host = Object.assign({}, previous.host || {}, raw.host || {});
+      // 仅合并 rawBase / rawHost / rawState，不把上一帧已 normalize 的 cpu、load1、loadPct 混进原始字段。
+      mergedPatch = Object.assign({}, previous.rawBase || {}, raw);
+      mergedPatch.state = Object.assign({}, previous.rawState || {}, raw.state || {});
+      // 新帧的顶层状态字段（旧接口形态）优先于上一帧 rawState，避免旧 state 覆盖新 load_*。
+      for (const field of Object.keys(raw)) {
+        if (field === 'host' || field === 'state') continue;
+        if (Object.prototype.hasOwnProperty.call(mergedPatch.state, field)) delete mergedPatch.state[field];
+      }
+      mergedPatch.host = Object.assign({}, previous.rawHost || {}, raw.host || {});
+    } else {
+      mergedPatch = raw;
     }
     const next = normalizeServer(mergedPatch, now);
     if (!next) continue;
@@ -439,6 +566,8 @@ module.exports = {
   apiError,
   unwrapData,
   toMs,
+  parseCpuCores,
+  parseCpuModel,
   normalizeServer,
   mergeServers,
   extractWsServers,

@@ -2,13 +2,13 @@
 
 /**
  * 胶囊 ↔ 大窗形变的主进程状态机。
- * CSS 负责 280/360ms 的视觉收缩与展开；主进程只在收缩动画彻底结束后
- * （320ms）收回系统窗口形状。任何再次展开都会同步取消未完成的定时器，
+ * CSS 只对轻量背景层做 240ms clip-path 形变；主进程在收缩动画结束后
+ * （260ms）收回系统窗口形状。任何再次展开都会同步取消未完成的定时器，
  * 并把形状保持为完整画布，避免点击穿透和透明残影。
  */
-const MORPH_EXPAND_MS = 360;
-const MORPH_COLLAPSE_MS = 280;
-const COLLAPSE_SHAPE_DELAY = 320;
+const MORPH_EXPAND_MS = 240;
+const MORPH_COLLAPSE_MS = 240;
+const COLLAPSE_SHAPE_DELAY = 260;
 
 function createDockShapeController(options = {}) {
   const setFullShape = typeof options.setFullShape === 'function' ? options.setFullShape : () => {};
@@ -44,7 +44,7 @@ function createDockShapeController(options = {}) {
     return true;
   }
 
-  /** 收起：只调度一次 320ms 后的形状回收；重复调用不重置倒计时。 */
+  /** 收起：只调度一次 260ms 后的形状回收；重复调用不重置倒计时。 */
   function collapse() {
     if (collapseTimer !== null) return false;
     setPhase('collapsing');

@@ -182,6 +182,91 @@ test('服务器快照按 id 增量合并，保留旧字段并维护 30 点 CPU �
   assert.deepEqual(fourth.map(s => s.id).sort(), ['1', '2']);
 });
 
+test('CPU 核数解析：Virtual/Physical、多路累加、数组推断与字段回退', () => {
+  assert.equal(core.parseCpuCores({ cpu: ['Intel(R) Xeon(R) Platinum 8369B CPU @ 2.70GHz 2 Virtual Core'] }, {}, {}), 2);
+  assert.equal(core.parseCpuCores({ cpu: ['AMD EPYC 7T83 64-Core Processor 4 Physical Core'] }, {}, {}), 4);
+  assert.equal(core.parseCpuCores({
+    cpu: ['Intel Xeon Gold 6248 4 Virtual Core', 'Intel Xeon Gold 6248 4 Virtual Core']
+  }, {}, {}), 8, '双路 4+4 必须累加为 8 核');
+  assert.equal(core.parseCpuCores({ cpu: ['Intel Xeon E5-2680', 'Intel Xeon E5-2680'] }, {}, {}), 2,
+    '多条无数字后缀的同型号条目按条目数推断');
+  assert.equal(core.parseCpuCores({ cpu: '8 Core' }, {}, {}), 8);
+  assert.equal(core.parseCpuCores({ cpu: '16 vCPU' }, {}, {}), 16);
+  assert.equal(core.parseCpuCores({ cpu: '4 核' }, {}, {}), 4);
+  assert.equal(core.parseCpuCores({ cpu: ['Intel N100'] }, {}, {}), 1, '无任何核数线索时兜底为 1 核而非 4 核');
+  assert.equal(core.parseCpuCores({ cpu: ['Intel N100'], cores: 6 }, {}, {}), 6);
+  assert.equal(core.parseCpuCores({ core: 3 }, {}, {}), 3);
+  assert.equal(core.parseCpuCores({ cpu_cores: 4 }, {}, {}), 4);
+  assert.equal(core.parseCpuCores({}, { cpucore: 8 }, {}), 8);
+  assert.equal(core.parseCpuCores({}, {}, { cpucore: 12 }), 12);
+  assert.equal(core.parseCpuCores({}, {}, { cores: 2 }), 2);
+  assert.equal(core.parseCpuCores({}, {}, {}), 1);
+
+  const dual = core.normalizeServer({
+    id: 1,
+    host: { cpu: ['Intel Xeon Gold 6248 4 Virtual Core', 'Intel Xeon Gold 6248 4 Virtual Core'] },
+    state: {}
+  });
+  assert.equal(dual.cores, 8);
+  assert.equal(dual.cpuModel, 'Intel Xeon Gold 6248', '相同型号多路去重合并');
+
+  const mixed = core.normalizeServer({
+    id: 2,
+    host: { cpu: ['Intel Xeon Gold 6248 2 Virtual Core', 'AMD EPYC 7T83 4 Physical Core'] },
+    state: {}
+  });
+  assert.equal(mixed.cores, 6);
+  assert.match(mixed.cpuModel, /Intel Xeon Gold 6248 \+ AMD EPYC 7T83/);
+});
+
+test('系统负载 load1/5/15 完整解析，连续 merge 不串值且不被归一化字段污染', () => {
+  const now = 1_800_000_000_000;
+  const host = { cpu: ['AMD EPYC 7T83 64-Core Processor 4 Physical Core'] };
+  const approx = (actual, expected, message) => {
+    assert.ok(Math.abs(actual - expected) < 1e-6, `${message || '数值不相等'}: ${actual} != ${expected}`);
+  };
+  const first = core.mergeServers([], [{
+    id: 3,
+    name: '负载节点',
+    host,
+    state: { cpu: [10], load_1: 0.18, load_5: 0.25, load_15: 0.30, last_active: now / 1000 }
+  }], { now });
+  assert.equal(first[0].cores, 4);
+  assert.equal(first[0].load1, 0.18);
+  assert.equal(first[0].load5, 0.25);
+  assert.equal(first[0].load15, 0.30);
+  approx(first[0].loadPct, 4.5);
+
+  const second = core.mergeServers(first, [{
+    id: 3,
+    state: { cpu: [20], load_1: 0.42, load_5: 0.35, load_15: 0.38 }
+  }], { now: now + 1000 });
+  assert.equal(second[0].cores, 4, 'CPU 核数在增量帧中保持');
+  assert.equal(second[0].load1, 0.42, '新帧 load_1 必须覆盖旧值');
+  assert.equal(second[0].load5, 0.35);
+  assert.equal(second[0].load15, 0.38);
+  approx(second[0].loadPct, 0.42 / 4 * 100);
+
+  const third = core.mergeServers(second, [{ id: 3, state: { load_1: 1.2 } }], { now: now + 2000 });
+  assert.equal(third[0].load1, 1.2);
+  assert.equal(third[0].load5, 0.35, '缺省字段沿用上一帧原始 state');
+  assert.equal(third[0].load15, 0.38);
+  approx(third[0].loadPct, 30);
+
+  const alias = core.normalizeServer({
+    id: 4,
+    host,
+    state: { load1: 0.5, load5: 0.6, load15: 0.7 }
+  }, now);
+  assert.deepEqual([alias.load1, alias.load5, alias.load15], [0.5, 0.6, 0.7]);
+
+  const fourth = core.mergeServers(third, [{ id: 3, state: { cpu: [30] } }], { now: now + 3000 });
+  assert.equal(fourth[0].load1, 1.2, '空更新帧不把扁平化的 load1 串回原始 state');
+  assert.equal(fourth[0].load5, 0.35);
+  assert.equal(fourth[0].load15, 0.38);
+  approx(fourth[0].loadPct, 30);
+});
+
 test('离线判定支持 Unix 秒、Unix 毫秒、ISO8601，并严格执行 30 秒超时', () => {
   const now = Date.parse('2026-12-31T12:00:00.000Z');
   assert.equal(core.toMs(now / 1000), now);
@@ -727,10 +812,10 @@ test('胶囊表盘边界：75/90 分级、离线 OFF/虚线、空闲占位与对
   assert.equal(pillCarousel.normalizePillMetric(''), 'cpu');
 });
 
-test('胶囊 ↔ 大窗形变状态机：320ms 后收形状，过程中反向展开可取消', () => {
-  assert.equal(dockMorph.MORPH_EXPAND_MS, 360);
-  assert.equal(dockMorph.MORPH_COLLAPSE_MS, 280);
-  assert.equal(dockMorph.COLLAPSE_SHAPE_DELAY, 320);
+test('胶囊 ↔ 大窗形变状态机：260ms 后收形状，过程中反向展开可取消', () => {
+  assert.equal(dockMorph.MORPH_EXPAND_MS, 240);
+  assert.equal(dockMorph.MORPH_COLLAPSE_MS, 240);
+  assert.equal(dockMorph.COLLAPSE_SHAPE_DELAY, 260);
   assert.ok(dockMorph.COLLAPSE_SHAPE_DELAY > dockMorph.MORPH_COLLAPSE_MS, '主进程收形状必须晚于 CSS 收缩完成');
 
   let now = 0;
@@ -760,8 +845,8 @@ test('胶囊 ↔ 大窗形变状态机：320ms 后收形状，过程中反向展
 
   assert.equal(controller.collapse(), true);
   assert.equal(controller.isCollapsePending(), true);
-  assert.equal(controller.collapse(), false, '重复收起不会重置 320ms 倒计时');
-  advance(319);
+  assert.equal(controller.collapse(), false, '重复收起不会重置 260ms 倒计时');
+  advance(259);
   assert.deepEqual(events, [], '动画未彻底结束前不得提前 setPillShape');
   advance(1);
   assert.deepEqual(events, ['persist', 'pill']);

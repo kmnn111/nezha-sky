@@ -146,14 +146,24 @@ svg {
   overflow: hidden;
   isolation: isolate;
   border-radius: 26px;
+  background: transparent;
+}
+
+.frame-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 26px;
   background:
     radial-gradient(circle at 87% 7%, var(--frame-highlight) 0, transparent 34%),
     linear-gradient(155deg, var(--sky-top) 0%, var(--sky-mid) 47%, var(--sky-low) 100%);
   box-shadow: var(--frame-shadow);
   transition: background 0.38s ease, box-shadow 0.38s ease;
+  pointer-events: none;
 }
 
-body.docked:not(.expanded) #frame {
+body.docked:not(.expanded) .frame-bg {
   background: transparent;
   box-shadow: none;
 }
@@ -924,6 +934,9 @@ body[data-theme="dark"] .group-chip.active {
   outline: none;
   scrollbar-width: none;
   overscroll-behavior: contain;
+  transform: translateZ(0);
+  will-change: scroll-position;
+  contain: layout paint style;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 7px, #000 calc(100% - 10px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 7px, #000 calc(100% - 10px), transparent 100%);
 }
@@ -1045,6 +1058,7 @@ body[data-theme="dark"] .empty-orbit {
   border-radius: 20px;
   background: var(--paper);
   border: 1px solid var(--border);
+  contain: layout paint style;
   box-shadow: var(--glass-edge), var(--shadow);
   transition: transform 0.2s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -1059,7 +1073,7 @@ body[data-theme="dark"] .empty-orbit {
 .service-card.expanded {
   background: var(--paper-strong);
   border-color: color-mix(in srgb, var(--blue) 24%, var(--border));
-  box-shadow: var(--glass-edge), 0 18px 38px -20px rgba(34, 72, 126, 0.48);
+  box-shadow: var(--shadow);
 }
 
 .node-main {
@@ -1351,6 +1365,16 @@ body[data-theme="dark"] .node-mark {
   border-radius: 11px;
   background: var(--paper-soft);
   border: 1px solid var(--border-soft);
+}
+
+.hardware-cell.wide {
+  grid-column: span 2;
+}
+
+.hardware-cell.wide b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .hardware-cell span {

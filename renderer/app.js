@@ -26,14 +26,15 @@ let pillDragging = false;
 let windowHidden = false;
 let clockTimer = 0;
 let morphTimer = 0;
+let pendingRender = false;
 let lastDockVisual = null;
 let updateView = null;
 let updateBannerDismissed = '';
 let updateSourceDirty = false;
 const MAX_TOASTS = 3;
 const toastTimers = new Map();
-const MORPH_EXPAND_MS = 360;
-const MORPH_COLLAPSE_MS = 280;
+const MORPH_GATE_MS = 280;
+const SCROLL_SETTLE_MS = 140;
 const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 17.4;
 const pillCarousel = {
   frames: [],
@@ -234,6 +235,7 @@ function fmtTime(timestamp) {
 }
 
 function formatClock() {
+  if (isDomGated()) return;
   const d = new Date();
   el.clock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
 }
@@ -268,6 +270,26 @@ function clearMorphTimer() {
   morphTimer = 0;
 }
 
+function morphGateActive() {
+  return morphTimer !== 0;
+}
+
+function isScrolling() {
+  return el.body.classList.contains('is-scrolling');
+}
+
+function isDomGated() {
+  return morphGateActive() || isScrolling();
+}
+
+function flushDeferredRender() {
+  if (isDomGated() || !view) return;
+  const dirty = pendingRender;
+  pendingRender = false;
+  formatClock();
+  if (dirty) renderAll();
+}
+
 function syncMorphState(docked, expanded) {
   const previous = lastDockVisual;
   lastDockVisual = { docked: !!docked, expanded: !!expanded };
@@ -286,7 +308,8 @@ function syncMorphState(docked, expanded) {
     morphTimer = setTimeout(() => {
       morphTimer = 0;
       setClass(el.body, 'morph-collapsing', false);
-    }, MORPH_COLLAPSE_MS);
+      flushDeferredRender();
+    }, MORPH_GATE_MS);
     return;
   }
   if (was === 'collapsed' && now === 'expanded') {
@@ -296,7 +319,8 @@ function syncMorphState(docked, expanded) {
     morphTimer = setTimeout(() => {
       morphTimer = 0;
       setClass(el.body, 'morph-expanding', false);
-    }, MORPH_EXPAND_MS);
+      flushDeferredRender();
+    }, MORPH_GATE_MS);
     return;
   }
   if (was !== now) {
@@ -758,6 +782,8 @@ function createNodeView(key) {
             <span class="chart-title chart-range" data-field="chartRange"></span>
           </div>
           <div class="hardware-grid">
+            <div class="hardware-cell wide"><span>系统负载 1 / 5 / 15m</span><b data-field="loads"></b></div>
+            <div class="hardware-cell wide"><span>CPU 核数 / 型号</span><b data-field="cpuInfo"></b></div>
             <div class="hardware-cell"><span>Swap 交换区</span><b data-field="swap"></b></div>
             <div class="hardware-cell"><span>TCP 连接</span><b data-field="tcp"></b></div>
             <div class="hardware-cell"><span>UDP 连接</span><b data-field="udp"></b></div>
@@ -849,7 +875,11 @@ function updateNodeView(record, server) {
   const cpu = clamp(safeNumber(server.cpu), 0, 100);
   const mem = clamp(safeNumber(server.mem), 0, 100);
   const disk = clamp(safeNumber(server.disk), 0, 100);
-  const loadPct = clamp(safeNumber(server.loadPct), 0, 100);
+  const cores = Math.max(1, Math.round(safeNumber(server.cores, 1)));
+  const load1 = Math.max(0, safeNumber(server.load1));
+  const load5 = Math.max(0, safeNumber(server.load5));
+  const load15 = Math.max(0, safeNumber(server.load15));
+  const loadPct = clamp(load1 / cores * 100, 0, 100);
   const swapText = server.swapTotal > 0
     ? `${fmtBytes(server.swapUsed)} / ${fmtBytes(server.swapTotal)}`
     : '未启用';
@@ -860,7 +890,7 @@ function updateNodeView(record, server) {
   updateMetric(record.metrics[0], '处理器', `${cpu.toFixed(1)}%`, cpu);
   updateMetric(record.metrics[1], '内存', `${mem.toFixed(1)}%`, mem);
   updateMetric(record.metrics[2], '磁盘', `${disk.toFixed(1)}%`, disk);
-  updateMetric(record.metrics[3], '系统负载', `${safeNumber(server.load1).toFixed(2)} · ${server.cores || 1} 核`, loadPct);
+  updateMetric(record.metrics[3], '系统负载', `${load1.toFixed(2)} · ${cores} 核`, loadPct);
   setText(record.fields.up, fmtSpeed(server.netOutSpeed));
   setText(record.fields.down, fmtSpeed(server.netInSpeed));
   setText(record.fields.traffic, fmtBytes(safeNumber(server.netInTransfer) + safeNumber(server.netOutTransfer)));
@@ -885,6 +915,11 @@ function updateNodeView(record, server) {
   setAttr(record.chartDot, 'cy', last[1].toFixed(2));
   setText(record.fields.chartCpu, `${cpu.toFixed(1)}%`);
   setText(record.fields.chartRange, `${Math.min(...values).toFixed(0)}–${Math.max(...values).toFixed(0)}%`);
+  setText(record.fields.loads, `${load1.toFixed(2)} / ${load5.toFixed(2)} / ${load15.toFixed(2)}`);
+  const cpuModelText = server.cpuModel ? String(server.cpuModel) : '未知型号';
+  const cpuInfoText = `${cores} 核 · ${cpuModelText}`;
+  setText(record.fields.cpuInfo, cpuInfoText);
+  if (record.fields.cpuInfo.title !== cpuInfoText) record.fields.cpuInfo.title = cpuInfoText;
   setText(record.fields.swap, swapText);
   if (record.fields.swap.title !== swapText) record.fields.swap.title = swapText;
   setText(record.fields.tcp, safeNumber(server.tcp).toLocaleString());
@@ -1108,14 +1143,23 @@ function renderList() {
   updateScrollHint();
 }
 
-function renderAll() {
+function renderContent() {
   if (!view) return;
-  applyShellState();
   renderChrome();
   renderGroups();
   renderList();
   renderAccount();
   renderUpdate();
+}
+
+function renderAll() {
+  if (!view) return;
+  applyShellState();
+  if (isDomGated()) {
+    pendingRender = true;
+    return;
+  }
+  renderContent();
 }
 
 function fillDrawerFromState() {
@@ -1424,9 +1468,13 @@ let drawerScrollRaf = 0;
 let drawerScrollLastTime = 0;
 
 function markScrolling() {
-  setClass(el.body, 'is-scrolling', true);
+  if (!isScrolling()) setClass(el.body, 'is-scrolling', true);
   clearTimeout(scrollingTimer);
-  scrollingTimer = setTimeout(() => setClass(el.body, 'is-scrolling', false), 140);
+  scrollingTimer = setTimeout(() => {
+    scrollingTimer = 0;
+    setClass(el.body, 'is-scrolling', false);
+    flushDeferredRender();
+  }, SCROLL_SETTLE_MS);
 }
 
 function maxScroll() {
@@ -1490,28 +1538,35 @@ function smoothScrollLoop(now) {
   const dt = Math.min(34, Math.max(8, now - (scrollLastTime || now)));
   scrollLastTime = now;
   const diff = scrollTarget - el.scroller.scrollTop;
-  if (Math.abs(diff) < 0.35) {
-    el.scroller.scrollTop = scrollTarget;
+  // 每帧只在差值 ≥ 0.5px 时写入 scrollTop，避免亚像素抖动引发无意义重绘。
+  if (Math.abs(diff) < 0.5) {
     scrollRaf = 0;
     scrollLastTime = 0;
     return;
   }
-  const factor = 1 - Math.pow(0.86, dt / 16);
+  const factor = 1 - Math.pow(0.88, dt / 16);
   el.scroller.scrollTop += diff * factor;
   markScrolling();
   scrollRaf = requestAnimationFrame(smoothScrollLoop);
 }
 
+function wheelDeltaPx(event) {
+  // 对齐云上晴雨：鼠标滚轮约 66px/格，触控板小增量保持线性跟手。
+  if (event.deltaMode === 1) return event.deltaY * 22;
+  if (event.deltaMode === 2) return event.deltaY * el.scroller.clientHeight;
+  const abs = Math.abs(event.deltaY);
+  return event.deltaY * (abs >= 80 ? 0.66 : 0.92);
+}
+
 function wheelScroll(event) {
   if (view && view.dock.drawerOpen) return;
   if (maxScroll() <= 1) return;
-  const unit = event.deltaMode === 1 ? 18 : (event.deltaMode === 2 ? el.scroller.clientHeight : 1);
-  const delta = event.deltaY * unit;
+  const delta = wheelDeltaPx(event);
   const atEdge = (delta < 0 && scrollTarget <= 0) || (delta > 0 && scrollTarget >= maxScroll());
   if (!atEdge) event.preventDefault();
   cancelInertia();
   if (!scrollRaf) scrollTarget = el.scroller.scrollTop;
-  scrollTarget = clamp(scrollTarget + delta * 0.92, 0, maxScroll());
+  scrollTarget = clamp(scrollTarget + delta, 0, maxScroll());
   markScrolling();
   if (!scrollRaf) scrollRaf = requestAnimationFrame(smoothScrollLoop);
   updateScrollHint();
@@ -1531,8 +1586,9 @@ function startInertia(velocity) {
     }
     const next = clamp(el.scroller.scrollTop + velocity * dt / 16, 0, max);
     const hitEdge = next === 0 || next === max;
-    el.scroller.scrollTop = next;
-    scrollTarget = next;
+    const step = next - el.scroller.scrollTop;
+    if (Math.abs(step) >= 0.5) el.scroller.scrollTop = next;
+    scrollTarget = el.scroller.scrollTop;
     velocity *= Math.pow(0.94, dt / 16);
     markScrolling();
     updateScrollHint();
@@ -1876,7 +1932,10 @@ function bindEvents() {
   });
 
   el.scroller.addEventListener('wheel', wheelScroll, { passive: false });
-  el.scroller.addEventListener('scroll', updateScrollHint, { passive: true });
+  el.scroller.addEventListener('scroll', () => {
+    markScrolling();
+    updateScrollHint();
+  }, { passive: true });
   el.scroller.addEventListener('pointerdown', onScrollerPointerDown);
   el.scroller.addEventListener('pointermove', onScrollerPointerMove);
   el.scroller.addEventListener('pointerup', onScrollerPointerUp);
@@ -1943,7 +2002,8 @@ function applyPillState(next) {
   renderPillCurrent();
   if (wasAuthenticated !== !!view.auth.authenticated) {
     // 登出/会话失效时即使处于收起态也只清一次列表，避免旧节点 DOM 与 Set 长期驻留。
-    renderList();
+    if (isDomGated()) pendingRender = true;
+    else renderList();
   }
 }
 
