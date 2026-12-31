@@ -240,15 +240,32 @@ class NativeWebSocket extends EventEmitter {
   _fail(err) {
     if (this.closed) return;
     this.emit('error', err);
+    try { this.socket && this.socket.destroy(); } catch (_) {}
+    try { this.req && this.req.destroy(); } catch (_) {}
     this._finish(1006, err.message);
   }
 
   _finish(code, reason) {
     if (this.closed) return;
     this.closed = true;
-    clearTimeout(this.connectTimer);
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
+    const socket = this.socket;
+    const req = this.req;
+    this.socket = null;
+    this.req = null;
+    this.buffer = Buffer.alloc(0);
+    this.fragments = [];
+    this.fragmentOpcode = 0;
+    if (socket) {
+      try { socket.removeAllListeners(); socket.on('error', () => {}); } catch (_) {}
+      try { socket.end(); } catch (_) {}
+    }
+    if (req) {
+      try { req.removeAllListeners(); req.on('error', () => {}); } catch (_) {}
+    }
     this.readyState = 3; // CLOSED
     this.emit('close', Number(code) || 1006, String(reason || ''));
   }

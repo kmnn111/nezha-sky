@@ -144,7 +144,33 @@
           <div class="pill-site" id="pillSite"><span class="pill-flag" id="pillFlag" hidden></span><span class="pill-name" id="pillName">NezhaSky</span></div>
           <div class="pill-sub" id="pillSub"><span class="pill-live"><i></i><span id="pillLiveText">LIVE</span></span><span id="pillSpeed">↓ 0B/s  ↑ 0B/s</span></div>
         </div>
-        <div class="pill-number" id="pillNumber">--/--</div>
+        <div class="pill-gauge" id="pillGauge" data-metric="cpu" data-level="offline" role="img" aria-label="胶囊主指标：处理器 --">
+          <svg class="pill-gauge-ring" viewBox="0 0 46 46" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="pillArcGrad" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="40" y2="40">
+                <stop class="pill-arc-a" offset="0"/>
+                <stop class="pill-arc-b" offset="1"/>
+              </linearGradient>
+            </defs>
+            <g class="pill-gauge-ticks">
+              <circle cx="23" cy="1.8" r=".55"/><circle cx="33.6" cy="4.64" r=".55"/>
+              <circle cx="41.36" cy="12.4" r=".55"/><circle cx="44.2" cy="23" r=".55"/>
+              <circle cx="41.36" cy="33.6" r=".55"/><circle cx="33.6" cy="41.36" r=".55"/>
+              <circle cx="23" cy="44.2" r=".55"/><circle cx="12.4" cy="41.36" r=".55"/>
+              <circle cx="4.64" cy="33.6" r=".55"/><circle cx="1.8" cy="23" r=".55"/>
+              <circle cx="4.64" cy="12.4" r=".55"/><circle cx="12.4" cy="4.64" r=".55"/>
+            </g>
+            <circle class="pill-gauge-track" cx="23" cy="23" r="17.4"/>
+            <circle class="pill-gauge-arc" id="pillGaugeArc" cx="23" cy="23" r="17.4" transform="rotate(-90 23 23)"/>
+          </svg>
+          <span class="pill-gauge-center">
+            <span class="pill-gauge-label" id="pillGaugeLabel">CPU</span>
+            <b class="pill-gauge-value" id="pillGaugeValue">--</b>
+          </span>
+          <span class="pill-gauge-offline" aria-hidden="true">
+            <svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3.2"/><path d="M2 2l8 8"/></svg>
+          </span>
+        </div>
       </div>
       <span class="pill-progress" id="pillProgress" aria-hidden="true" hidden>1/1</span>
       <div class="pill-sheen" aria-hidden="true"></div>
@@ -228,6 +254,20 @@
             <button type="button" class="theme-option" data-theme-choice="dark"><i class="theme-swatch night"></i><span><b>夜色星空</b><small>深靛星光玻璃</small></span></button>
           </div>
 
+          <div class="metric-preference">
+            <div class="metric-preference-copy">
+              <b>胶囊主指标</b>
+              <small>吸顶胶囊右侧拟物表盘实时切换</small>
+            </div>
+            <div class="metric-picker" id="pillMetricOptions" role="radiogroup" aria-label="胶囊主指标">
+              <button type="button" class="metric-choice active" data-metric-choice="cpu" role="radio" aria-checked="true">CPU</button>
+              <button type="button" class="metric-choice" data-metric-choice="memory" role="radio" aria-checked="false">内存</button>
+              <button type="button" class="metric-choice" data-metric-choice="disk" role="radio" aria-checked="false">磁盘</button>
+              <button type="button" class="metric-choice" data-metric-choice="load" role="radio" aria-checked="false">负载</button>
+              <button type="button" class="metric-choice" data-metric-choice="network" role="radio" aria-checked="false">网速</button>
+            </div>
+          </div>
+
           <div class="switch-list">
             <label class="switch-row">
               <span><b>顶部吸附</b><small>拖到屏幕顶部收起为 248×64 胶囊</small></span>
@@ -258,7 +298,7 @@
               <span class="panel-kicker">SOFTWARE UPDATE</span>
               <h2>软件更新</h2>
             </div>
-            <span class="update-version" id="updateVersion">v1.0.0</span>
+            <span class="update-version" id="updateVersion">v1.0.1</span>
           </div>
           <div class="update-status-row">
             <span class="update-status-dot" id="updateStatusDot" aria-hidden="true"></span>

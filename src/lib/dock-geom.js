@@ -3,6 +3,12 @@
 const PILL_W = 248;
 const PILL_H = 64;
 const BASE_W = 420;
+const BASE_H = 640;
+const PILL_INSET_TOP = 8;
+const PILL_INSET_X = Math.round((BASE_W - PILL_W) / 2); // 86：与 renderer CSS 使用同一 DIP 坐标系
+const PILL_INSET_BOTTOM = BASE_H - PILL_INSET_TOP - PILL_H; // 568
+const PILL_RADIUS = 32;
+const SHELL_RADIUS = 26;
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
@@ -14,6 +20,20 @@ function pillShapeRect({ baseW = BASE_W, pillW = PILL_W, pillH = PILL_H, margin 
     y: 0,
     width: pillW + safeMargin * 2,
     height: pillH + safeMargin * 2
+  };
+}
+
+/**
+ * 对应 renderer/polish.css 的 clip-path: inset(8px 86px 568px 86px round 32px)。
+ * CSS 像素与 Electron setShape 的 DIP 在 100/125/150% 缩放下保持一致，禁止在 JS 里乘缩放系数。
+ */
+function pillVisualClip() {
+  return {
+    top: PILL_INSET_TOP,
+    right: PILL_INSET_X,
+    bottom: PILL_INSET_BOTTOM,
+    left: PILL_INSET_X,
+    radius: PILL_RADIUS
   };
 }
 
@@ -107,8 +127,12 @@ module.exports = {
   PILL_W,
   PILL_H,
   BASE_W,
+  BASE_H,
+  PILL_RADIUS,
+  SHELL_RADIUS,
   clamp,
   pillShapeRect,
+  pillVisualClip,
   displayContainingPill,
   dockTarget,
   computeDockRestore

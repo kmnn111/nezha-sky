@@ -7,6 +7,7 @@ const {
   Notification, globalShortcut, shell
 } = require('electron');
 const { PILL_W, PILL_H, BASE_W, dockTarget, computeDockRestore, pillShapeRect } = require('./lib/dock-geom');
+const { createDockShapeController } = require('./lib/dock-morph');
 const { cleanBaseUrl, mergeServers, parseServicesPayload } = require('./core/nezha');
 const { ensureAuthenticated } = require('./core/auth-flow');
 const { NezhaService } = require('./core/nezha-service');
@@ -20,8 +21,8 @@ const SNAP_IN = 26;
 const SNAP_OUT = 90;
 const EXPAND_DELAY = 150;
 const COLLAPSE_DELAY = 500;
-const COLLAPSE_MS = 240;
 const DOCK_POLL_MS = 40;
+const PILL_METRIC_KEYS = ['cpu', 'memory', 'disk', 'load', 'network'];
 const APP_NAME = 'NezhaSky';
 const DEFAULT_BASE_URL = 'https://nezha.kmnn123.top';
 const DEFAULT_USERNAME = 'admin';
@@ -31,6 +32,8 @@ if (process.env.NEZHA_SKY_DATA_DIR) {
 }
 app.setName(APP_NAME);
 app.setAppUserModelId('com.kmnn111.nezhasky');
+// 隐藏到托盘后允许主动触发一次 GC，释放已经脱离视图的节点与状态对象。
+app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -54,9 +57,13 @@ let saveGeometryDuringDock = false;
 let refreshPromise = null;
 let trayMenuSignature = '';
 let authGeneration = 0;
+let dockShape = null;
+let hiddenTrimTimer = null;
+let rendererVisibility = true;
 
 const defaultSettings = () => ({
   theme: 'light',
+  pillMetric: 'cpu',
   edgeDock: true,
   alwaysOnTop: false,
   autoLaunch: false,
@@ -131,6 +138,7 @@ function loadSettings() {
   settings = Object.assign(base, disk && typeof disk === 'object' ? disk : {});
   settings.auth = Object.assign(base.auth, disk.auth && typeof disk.auth === 'object' ? disk.auth : {});
   settings.theme = settings.theme === 'dark' ? 'dark' : 'light';
+  settings.pillMetric = PILL_METRIC_KEYS.includes(settings.pillMetric) ? settings.pillMetric : 'cpu';
   for (const k of ['edgeDock', 'alwaysOnTop', 'autoLaunch', 'notify', 'dockPinned', 'docked']) {
     settings[k] = !!settings[k];
   }
@@ -195,6 +203,7 @@ function publicState() {
     },
     settings: {
       theme: settings.theme,
+      pillMetric: settings.pillMetric,
       edgeDock: !!settings.edgeDock,
       alwaysOnTop: !!settings.alwaysOnTop,
       autoLaunch: !!settings.autoLaunch,
@@ -226,12 +235,43 @@ function send(channel, payload) {
   }
 }
 
-function pushState() {
+function pillState() {
+  const full = publicState();
+  return {
+    auth: {
+      authenticated: full.auth.authenticated,
+      loading: full.auth.loading,
+      error: full.auth.error,
+      siteName: full.auth.siteName
+    },
+    settings: { pillMetric: full.settings.pillMetric },
+    connection: full.connection,
+    servers: full.servers,
+    dock: full.dock
+  };
+}
+
+function rendererVisible() {
+  return !!(win && !win.isDestroyed() && win.isVisible());
+}
+
+/**
+ * 隐藏到托盘时不向渲染层推任何状态；吸顶收起时只推轻量胶囊状态。
+ * 展开/显示窗口时传入 { full: true }，渲染层立即做一次全量对账。
+ */
+function pushState(options = {}) {
   refreshTrayMenu();
+  if (!rendererVisible()) return;
+  const full = !!options.full;
+  if (!full && runtime.docked && !runtime.expanded) {
+    send('state:pill', pillState());
+    return;
+  }
   send('state:changed', publicState());
 }
 
 function toast(message, kind = 'info') {
+  if (!rendererVisible()) return;
   send('app:toast', { message: String(message || '').slice(0, 300), kind });
 }
 
@@ -537,6 +577,28 @@ function setFullShape() {
   setShape([{ x: 0, y: 0, width: BASE_W, height: BASE_H }]);
 }
 
+function getDockShape() {
+  if (!dockShape) {
+    dockShape = createDockShapeController({ setFullShape, setPillShape, beforeCollapseShape: persistCollapsedDockTarget });
+  }
+  return dockShape;
+}
+
+function persistCollapsedDockTarget() {
+  if (!win || win.isDestroyed() || !runtime.docked || runtime.expanded) return;
+  const target = dockTarget({
+    bounds: win.getBounds(),
+    displays: screen.getAllDisplays(),
+    primary: screen.getPrimaryDisplay(),
+    baseW: BASE_W
+  });
+  const b = win.getBounds();
+  if (target.x !== b.x || target.y !== b.y) {
+    setBoundsSafe({ x: target.x, y: target.y, width: BASE_W, height: BASE_H });
+  }
+  persist({ dockX: target.pillX, dockDisplayId: target.displayId, dockRelX: target.relX });
+}
+
 function setBoundsSafe(rect) {
   if (!win || win.isDestroyed()) return;
   programmaticUntil = Date.now() + 600;
@@ -569,7 +631,7 @@ function dockWindow() {
     dockRelX: target.relX
   });
   setBoundsSafe({ x: target.x, y: target.y, width: BASE_W, height: BASE_H });
-  setPillShape();
+  getDockShape().snapPill();
   applyTopmost();
   hoverInside = false;
   leaveSince = 0;
@@ -594,7 +656,7 @@ function undockWindow() {
     height: BASE_H
   };
   setBoundsSafe(clamped);
-  setFullShape();
+  getDockShape().snapFull();
   persist({ docked: false, dockPinned: false, winPos: { x: clamped.x, y: clamped.y } });
   applyTopmost();
   refreshTrayMenu();
@@ -608,8 +670,9 @@ function expandDock() {
   runtime.expanded = true;
   runtime.docked = true;
   clearHoverTimers();
-  setFullShape();
-  pushState();
+  // 先取消待执行的胶囊形状回收并立即放开完整画布，再让渲染层开始液相展开。
+  getDockShape().expand();
+  pushState({ full: true });
 }
 
 function collapseDock(force = false) {
@@ -620,22 +683,11 @@ function collapseDock(force = false) {
   settings.dockPinned = false;
   persist({ dockPinned: false });
   leaveSince = 0;
+  hoverInside = false;
   pushState();
-  setTimeout(() => {
-    if (!win || win.isDestroyed() || !runtime.docked || runtime.expanded) return;
-    const target = dockTarget({
-      bounds: win.getBounds(),
-      displays: screen.getAllDisplays(),
-      primary: screen.getPrimaryDisplay(),
-      baseW: BASE_W
-    });
-    const b = win.getBounds();
-    if (target.x !== b.x || target.y !== b.y) {
-      setBoundsSafe({ x: target.x, y: target.y, width: BASE_W, height: BASE_H });
-    }
-    persist({ dockX: target.pillX, dockDisplayId: target.displayId, dockRelX: target.relX });
-    setPillShape();
-  }, COLLAPSE_MS + 20);
+  // 主进程等待 320ms 确保 280ms CSS 收缩彻底结束后再归还桌面点击穿透。
+  // 若期间再次展开，expandDock → getDockShape().expand() 会同步取消此定时器。
+  getDockShape().collapse();
 }
 
 function clearHoverTimers() {
@@ -885,6 +937,13 @@ function createService() {
       runtime.servers = mergeServers(previous, servers, { now: options.now || Date.now(), full: !!options.full });
       runtime.lastUpdate = Date.now();
       notifyTransitions(previous, runtime.servers);
+      if (notifyCooldown.size > 256) {
+        const live = new Set(runtime.servers.map(s => String(s.id)));
+        const cutoff = Date.now() - 10 * 60_000;
+        for (const [id, stamp] of notifyCooldown) {
+          if (!live.has(id) || stamp < cutoff) notifyCooldown.delete(id);
+        }
+      }
       pushState();
     },
     onGroups: groups => {
@@ -1117,6 +1176,7 @@ function logout() {
   runtime.lastUpdate = 0;
   runtime.baselineServers = false;
   runtime.pinned = false;
+  notifyCooldown.clear();
   nezha.stop();
   pushState();
   refreshTrayMenu();
@@ -1246,6 +1306,39 @@ function showWindow(expand = false) {
   }
 }
 
+function trimHiddenRenderer() {
+  hiddenTrimTimer = null;
+  if (!win || win.isDestroyed() || rendererVisible()) return;
+  send('renderer:trim', { reason: 'hidden' });
+  try {
+    const job = win.webContents.executeJavaScript(
+      'window.NezhaRendererTrim && window.NezhaRendererTrim(); if (typeof window.gc === "function") window.gc(); true;',
+      true
+    );
+    if (job && typeof job.catch === 'function') job.catch(() => {});
+  } catch (_) {}
+}
+
+function scheduleHiddenTrim() {
+  if (hiddenTrimTimer) clearTimeout(hiddenTrimTimer);
+  hiddenTrimTimer = setTimeout(trimHiddenRenderer, 1200);
+  hiddenTrimTimer.unref?.();
+}
+
+function setRendererVisible(visible) {
+  rendererVisibility = !!visible;
+  send('win:visibility', { visible: rendererVisibility });
+  if (!win || win.isDestroyed()) return;
+  try { win.webContents.setBackgroundThrottling(!rendererVisibility); } catch (_) {}
+  if (rendererVisibility) {
+    if (hiddenTrimTimer) clearTimeout(hiddenTrimTimer);
+    hiddenTrimTimer = null;
+    pushState({ full: true });
+  } else {
+    scheduleHiddenTrim();
+  }
+}
+
 function toggleWindow() {
   if (!win || win.isDestroyed()) return;
   if (!win.isVisible()) {
@@ -1288,6 +1381,9 @@ function updateSettings(patch) {
   const p = patch && typeof patch === 'object' ? patch : {};
   const next = {};
   if (p.theme === 'light' || p.theme === 'dark') next.theme = p.theme;
+  if (typeof p.pillMetric === 'string' && PILL_METRIC_KEYS.includes(p.pillMetric)) {
+    next.pillMetric = p.pillMetric;
+  }
   for (const key of ['edgeDock', 'alwaysOnTop', 'autoLaunch', 'notify']) {
     if (typeof p[key] === 'boolean') next[key] = p[key];
   }
@@ -1361,7 +1457,7 @@ function registerIpc() {
       runtime.expanded = false;
       runtime.pinned = false;
       clearHoverTimers();
-      setPillShape();
+      getDockShape().snapPill();
       pushState();
     }
     if (dragTimer) clearTimeout(dragTimer);
@@ -1468,13 +1564,13 @@ function createWindow() {
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   win.once('ready-to-show', () => {
-    if (startDocked) setPillShape(); else setFullShape();
+    if (startDocked) getDockShape().snapPill(); else getDockShape().snapFull();
     win.show();
     applyTopmost();
     if (startDocked) startDockPolling();
-    pushState();
+    pushState({ full: true });
   });
-  win.webContents.on('did-finish-load', () => pushState());
+  win.webContents.on('did-finish-load', () => pushState({ full: true }));
   win.webContents.on('console-message', event => {
     if (event && (event.level === 'warning' || event.level === 'error')) {
       console.log('[renderer]', event.message);
@@ -1497,11 +1593,12 @@ function createWindow() {
   win.on('hide', () => {
     stopDockPolling();
     setGlue(false);
+    setRendererVisible(false);
   });
   win.on('show', () => {
     applyTopmost();
     if (runtime.docked) startDockPolling();
-    pushState();
+    setRendererVisible(true);
   });
   win.on('blur', () => {
     if (!runtime.docked || runtime.drawerOpen || runtime.pinned) return;
@@ -1523,6 +1620,9 @@ function createWindow() {
   win.on('closed', () => {
     stopDockPolling();
     setGlue(false);
+    if (hiddenTrimTimer) clearTimeout(hiddenTrimTimer);
+    hiddenTrimTimer = null;
+    getDockShape().dispose();
     win = null;
   });
 }
@@ -1534,6 +1634,10 @@ app.on('before-quit', () => {
 });
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  if (dockShape) dockShape.dispose();
+  dockShape = null;
+  if (hiddenTrimTimer) clearTimeout(hiddenTrimTimer);
+  hiddenTrimTimer = null;
   if (glueTimer) clearInterval(glueTimer);
   if (updateFirstTimer) clearTimeout(updateFirstTimer);
   if (updateIntervalTimer) clearInterval(updateIntervalTimer);

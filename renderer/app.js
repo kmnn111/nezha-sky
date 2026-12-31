@@ -23,9 +23,18 @@ const groupViews = new Map();
 const cardViews = new Map();
 let pillHovered = false;
 let pillDragging = false;
+let windowHidden = false;
+let clockTimer = 0;
+let morphTimer = 0;
+let lastDockVisual = null;
 let updateView = null;
 let updateBannerDismissed = '';
 let updateSourceDirty = false;
+const MAX_TOASTS = 3;
+const toastTimers = new Map();
+const MORPH_EXPAND_MS = 360;
+const MORPH_COLLAPSE_MS = 280;
+const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 17.4;
 const pillCarousel = {
   frames: [],
   index: 0,
@@ -86,7 +95,10 @@ const el = {
   pillSub: $('#pillSub'),
   pillLiveText: $('#pillLiveText'),
   pillSpeed: $('#pillSpeed'),
-  pillNumber: $('#pillNumber'),
+  pillGauge: $('#pillGauge'),
+  pillGaugeArc: $('#pillGaugeArc'),
+  pillGaugeLabel: $('#pillGaugeLabel'),
+  pillGaugeValue: $('#pillGaugeValue'),
   pillProgress: $('#pillProgress'),
   drawerScrim: $('#drawerScrim'),
   drawer: $('#drawer'),
@@ -107,6 +119,7 @@ const el = {
   loginSubmit: $('#loginSubmit'),
   formNote: $('#formNote'),
   themeOptions: $$('.theme-option'),
+  pillMetricOptions: $$('.metric-choice'),
   edgeDockToggle: $('#edgeDockToggle'),
   topmostToggle: $('#topmostToggle'),
   dockPinToggle: $('#dockPinToggle'),
@@ -239,6 +252,81 @@ function totalSpeed(list) {
   return (list || []).reduce((sum, server) => sum + safeNumber(server.netInSpeed) + safeNumber(server.netOutSpeed), 0);
 }
 
+function syncClockTimer() {
+  const shouldRun = !windowHidden && !!view && (!view.dock.docked || !!view.dock.expanded);
+  if (shouldRun) {
+    formatClock();
+    if (!clockTimer) clockTimer = setInterval(formatClock, 1000);
+  } else if (clockTimer) {
+    clearInterval(clockTimer);
+    clockTimer = 0;
+  }
+}
+
+function clearMorphTimer() {
+  if (morphTimer) clearTimeout(morphTimer);
+  morphTimer = 0;
+}
+
+function syncMorphState(docked, expanded) {
+  const previous = lastDockVisual;
+  lastDockVisual = { docked: !!docked, expanded: !!expanded };
+  if (!previous) {
+    clearMorphTimer();
+    setClass(el.body, 'morph-expanding', false);
+    setClass(el.body, 'morph-collapsing', false);
+    return;
+  }
+  const was = previous.docked ? (previous.expanded ? 'expanded' : 'collapsed') : 'free';
+  const now = docked ? (expanded ? 'expanded' : 'collapsed') : 'free';
+  if (was === 'expanded' && now === 'collapsed') {
+    clearMorphTimer();
+    setClass(el.body, 'morph-expanding', false);
+    setClass(el.body, 'morph-collapsing', true);
+    morphTimer = setTimeout(() => {
+      morphTimer = 0;
+      setClass(el.body, 'morph-collapsing', false);
+    }, MORPH_COLLAPSE_MS);
+    return;
+  }
+  if (was === 'collapsed' && now === 'expanded') {
+    clearMorphTimer();
+    setClass(el.body, 'morph-collapsing', false);
+    setClass(el.body, 'morph-expanding', true);
+    morphTimer = setTimeout(() => {
+      morphTimer = 0;
+      setClass(el.body, 'morph-expanding', false);
+    }, MORPH_EXPAND_MS);
+    return;
+  }
+  if (was !== now) {
+    clearMorphTimer();
+    setClass(el.body, 'morph-collapsing', false);
+    setClass(el.body, 'morph-expanding', false);
+  }
+}
+
+function setWindowHidden(hidden) {
+  const next = !!hidden;
+  if (windowHidden === next) return;
+  windowHidden = next;
+  setClass(el.body, 'window-hidden', next);
+  if (next) {
+    cancelInertia();
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    scrollRaf = 0;
+    scrollLastTime = 0;
+    cancelDrawerScroll();
+    if (wheelSettleTimer) clearTimeout(wheelSettleTimer);
+    wheelSettleTimer = 0;
+    if (hintHideTimer) clearTimeout(hintHideTimer);
+    hintHideTimer = 0;
+    el.scrollHint.classList.remove('visible');
+  }
+  syncClockTimer();
+  syncPillCarouselTimer();
+}
+
 function applyShellState() {
   if (!view) return;
   const theme = view.settings.theme === 'dark' ? 'dark' : 'light';
@@ -264,6 +352,15 @@ function applyShellState() {
   if (el.dockPinBtn.title !== pinTitle) el.dockPinBtn.title = pinTitle;
   el.dockPinBtn.setAttribute('aria-pressed', view.dock.pinned ? 'true' : 'false');
   el.themeOptions.forEach(btn => setClass(btn, 'active', btn.dataset.themeChoice === theme));
+  const pillMetric = pillCarouselCore.normalizePillMetric(view.settings.pillMetric);
+  el.pillMetricOptions.forEach(btn => {
+    const active = btn.dataset.metricChoice === pillMetric;
+    setClass(btn, 'active', active);
+    setAttr(btn, 'aria-checked', active ? 'true' : 'false');
+  });
+  syncMorphState(!!view.dock.docked, !!view.dock.expanded);
+  syncClockTimer();
+  syncPillCarouselTimer();
 
   if (view.dock.drawerOpen && !drawerWasOpen) {
     fillDrawerFromState();
@@ -400,7 +497,7 @@ function renderBanner({ authenticated, total, online, offline, highNodes, warmNo
 }
 
 function pillCarouselShouldRun() {
-  if (!view) return false;
+  if (!view || windowHidden) return false;
   const serverCount = Array.isArray(view.servers) ? view.servers.length : 0;
   return pillCarouselCore.isPillCarouselActive({
     docked: !!view.dock.docked,
@@ -460,6 +557,15 @@ function updatePillProgress() {
   setText(el.pillProgress, show ? pillCarouselCore.progressLabel(pillCarousel.index, pillCarousel.frames.length) : '');
 }
 
+function pillStatusTone(frame) {
+  if (!frame || frame.kind !== 'node') return 'idle';
+  const level = String((frame.gauge && frame.gauge.level) || '');
+  if (!frame.online || level === 'offline' || frame.subTone === 'offline') return 'offline';
+  if (level === 'danger') return 'danger';
+  if (level === 'warn' || frame.highLoad || frame.badge === 'warn') return 'warn';
+  return 'ok';
+}
+
 function paintPillFrame(frame, animate = false) {
   if (!frame) return;
   const isNode = frame.kind === 'node';
@@ -469,10 +575,10 @@ function paintPillFrame(frame, animate = false) {
   if (el.pillBadge.dataset.icon !== iconKey) {
     el.pillBadge.dataset.icon = iconKey;
     el.pillBadge.innerHTML = isNode && brandIcons
-      ? brandIcons.brandIconSvg(frame.brand || 'server', { tone: 'mono' })
-      : '<svg aria-hidden="true" focusable="false"><use href="#i-lotus"/></svg>';
+      ? `${brandIcons.brandIconSvg(frame.brand || 'server')}<i class="pill-status-dot" aria-hidden="true"></i>`
+      : '<svg aria-hidden="true" focusable="false"><use href="#i-lotus"/></svg><i class="pill-status-dot" aria-hidden="true"></i>';
   }
-  const badgeClass = `pill-badge${frame.badge === 'idle' ? ' idle' : (frame.badge === 'warn' ? ' warn' : '')}`;
+  const badgeClass = `pill-badge ${pillStatusTone(frame)}`;
   if (el.pillBadge.className !== badgeClass) el.pillBadge.className = badgeClass;
   if (el.pillBadge.dataset.brand !== (isNode ? (frame.brand || 'server') : '')) {
     el.pillBadge.dataset.brand = isNode ? (frame.brand || 'server') : '';
@@ -495,13 +601,31 @@ function paintPillFrame(frame, animate = false) {
   setText(el.pillLiveText, frame.sub);
   const offline = frame.subTone === 'offline';
   setClass(el.pillSub, 'offline', offline);
-  setClass(el.pillNumber, 'offline', offline);
-  setText(el.pillNumber, frame.value);
+  paintPillGauge(frame.gauge);
   const hasDetail = !!frame.detail;
   if (el.pillSpeed.hidden === hasDetail) el.pillSpeed.hidden = !hasDetail;
   setText(el.pillSpeed, frame.detail || '');
   if (el.pill.title !== frame.aria) el.pill.title = frame.aria;
   if (animate) replayPillSwitch();
+}
+
+function paintPillGauge(gauge) {
+  if (!el.pillGauge || !gauge) return;
+  const metricKey = pillCarouselCore.normalizePillMetric(gauge.metricKey);
+  const level = gauge.offline ? 'offline' : String(gauge.level || 'normal');
+  if (el.pillGauge.dataset.metric !== metricKey) el.pillGauge.dataset.metric = metricKey;
+  if (el.pillGauge.dataset.level !== level) el.pillGauge.dataset.level = level;
+  setText(el.pillGaugeLabel, gauge.label || '');
+  setText(el.pillGaugeValue, gauge.displayValue == null ? '--' : gauge.displayValue);
+  const percent = clamp(safeNumber(gauge.percent), 0, 100);
+  const offset = gauge.offline ? 0 : GAUGE_CIRCUMFERENCE * (1 - percent / 100);
+  const offsetText = offset.toFixed(2);
+  if (el.pillGauge.dataset.arcOffset !== offsetText) {
+    el.pillGauge.dataset.arcOffset = offsetText;
+    el.pillGaugeArc.style.strokeDashoffset = offsetText;
+  }
+  const aria = `胶囊主指标 ${gauge.label || metricKey}：${gauge.offline ? '离线' : (gauge.displayValue == null ? '--' : gauge.displayValue)}`;
+  if (el.pillGauge.getAttribute('aria-label') !== aria) el.pillGauge.setAttribute('aria-label', aria);
 }
 
 function renderPill({ authenticated, serviceDown, servers, siteName }) {
@@ -510,6 +634,7 @@ function renderPill({ authenticated, serviceDown, servers, siteName }) {
     servers,
     siteName,
     serviceDown,
+    pillMetric: (view && view.settings && view.settings.pillMetric) || 'cpu',
     wsConnected: view.connection.ws === 'connected'
   });
   const next = pillCarouselCore.reconcileCarousel(
@@ -526,6 +651,18 @@ function renderPill({ authenticated, serviceDown, servers, siteName }) {
 
   setClass(el.pill, 'online', authenticated && view.connection.ws === 'connected');
   syncPillCarouselTimer();
+}
+
+function renderPillCurrent() {
+  if (!view) return;
+  const authenticated = !!view.auth.authenticated;
+  const servers = authenticated ? (view.servers || []) : [];
+  renderPill({
+    authenticated,
+    serviceDown: (view.services || []).filter(service => service.status === 'down').length,
+    servers,
+    siteName: view.auth.siteName || 'NezhaSky'
+  });
 }
 
 function currentGroups() {
@@ -660,7 +797,8 @@ function createNodeView(key) {
     detail: node.querySelector('.detail-collapse'),
     expanded: false,
     brand: '',
-    countryCode: ''
+    countryCode: '',
+    dispose() { disposeCardRecord(this); }
   };
 }
 
@@ -689,7 +827,7 @@ function updateNodeView(record, server) {
     const meta = brandIcons.brandMeta(brandKey);
     record.mark.dataset.brand = brandKey;
     record.mark.style.setProperty('--brand', meta.color);
-    record.mark.innerHTML = brandIcons.brandIconSvg(brandKey, { tone: 'color' });
+    record.mark.innerHTML = brandIcons.brandIconSvg(brandKey);
   }
   const countryCode = flagIcons.resolveServerCountry(server);
   if (record.countryCode !== countryCode) {
@@ -812,7 +950,8 @@ function createServiceView(key) {
     external: node.querySelector('[data-open-panel]'),
     detail: node.querySelector('.detail-collapse'),
     expanded: false,
-    status: 'unknown'
+    status: 'unknown',
+    dispose() { disposeCardRecord(this); }
   };
 }
 
@@ -859,6 +998,20 @@ function syncExpanded(record) {
   setAttr(record.main, 'aria-expanded', expanded ? 'true' : 'false');
   setAttr(record.detail, 'aria-hidden', expanded ? 'false' : 'true');
   record.detail.inert = !expanded;
+}
+
+function disposeCardRecord(record) {
+  if (!record) return;
+  if (record.key) expandedCards.delete(record.key);
+  if (record.node) {
+    try { record.node.replaceChildren(); } catch (_) {}
+  }
+  // 断开对已移除 DOM / SVG 字段的引用，便于 V8 立即回收。
+  for (const key of Object.keys(record)) {
+    if (key === 'dispose') continue;
+    try { record[key] = null; } catch (_) {}
+  }
+  record.dispose = null;
 }
 
 let emptyStateSignature = '';
@@ -944,7 +1097,7 @@ function renderList() {
   const keys = desired.map(item => item.key);
   keyed.reconcileKeyed(el.cards, keys, cardViews, key => (
     desired.find(item => item.key === key).kind === 'node' ? createNodeView(key) : createServiceView(key)
-  ));
+  ), record => disposeCardRecord(record));
   desired.forEach(item => {
     const record = cardViews.get(item.key);
     if (item.kind === 'node') updateNodeView(record, item.item);
@@ -998,7 +1151,7 @@ function updateStatusTitle(u) {
 function renderUpdate() {
   const u = updateView || {
     status: 'idle',
-    currentVersion: (view && view.version) || '1.0.0',
+    currentVersion: (view && view.version) || '1.0.1',
     version: '',
     releaseNotes: '',
     percent: 0,
@@ -1007,7 +1160,7 @@ function renderUpdate() {
     source: 'https://github.com/kmnn111/nezha-sky/releases/latest/download'
   };
   const status = u.status || 'idle';
-  const currentVersion = u.currentVersion || (view && view.version) || '1.0.0';
+  const currentVersion = u.currentVersion || (view && view.version) || '1.0.1';
   setText(el.updateVersion, `v${currentVersion}`);
   setText(el.updateStatusText, updateStatusTitle(u));
   const dotClass = `update-status-dot ${status}`;
@@ -1177,16 +1330,36 @@ async function openDrawer(open) {
   }
 }
 
+function clearToastTimers(node) {
+  const timers = toastTimers.get(node);
+  if (!timers) return;
+  timers.forEach(timer => clearTimeout(timer));
+  toastTimers.delete(node);
+}
+
+function removeToast(node) {
+  if (!node) return;
+  clearToastTimers(node);
+  node.remove();
+}
+
 function showToast(message, kind = 'info') {
-  if (!message) return;
+  if (!message) return null;
+  while (el.toastHost.children.length >= MAX_TOASTS) {
+    removeToast(el.toastHost.firstElementChild);
+  }
   const node = document.createElement('div');
   node.className = `toast ${kind}`;
   node.textContent = String(message).slice(0, 260);
   el.toastHost.appendChild(node);
-  setTimeout(() => {
+  const outTimer = setTimeout(() => {
     node.classList.add('out');
-    setTimeout(() => node.remove(), 220);
+    const removeTimer = setTimeout(() => removeToast(node), 220);
+    const timers = toastTimers.get(node);
+    if (timers) timers.push(removeTimer);
   }, 2800);
+  toastTimers.set(node, [outTimer]);
+  return node;
 }
 
 async function submitLogin(event) {
@@ -1639,6 +1812,9 @@ function bindEvents() {
   el.themeOptions.forEach(button => {
     button.addEventListener('click', () => updateSettings({ theme: button.dataset.themeChoice }));
   });
+  el.pillMetricOptions.forEach(button => {
+    button.addEventListener('click', () => updateSettings({ pillMetric: button.dataset.metricChoice }));
+  });
   const bindToggle = (node, key) => node.addEventListener('change', () => updateSettings({ [key]: node.checked }));
   bindToggle(el.edgeDockToggle, 'edgeDock');
   bindToggle(el.topmostToggle, 'alwaysOnTop');
@@ -1735,13 +1911,16 @@ async function updateSettings(patch) {
   const previous = Object.assign({}, view.settings);
   Object.assign(view.settings, patch);
   applyShellState();
+  renderPillCurrent();
   try {
     const synced = await api.updateSettings(patch);
     if (synced) view.settings = Object.assign({}, view.settings, synced);
     applyShellState();
+    renderPillCurrent();
   } catch (err) {
     view.settings = previous;
     applyShellState();
+    renderPillCurrent();
     showToast(err.message || '设置更新失败', 'error');
   }
 }
@@ -1752,22 +1931,63 @@ function applyState(next) {
   renderAll();
 }
 
+function applyPillState(next) {
+  if (!next || !view) return;
+  const wasAuthenticated = !!view.auth.authenticated;
+  view.auth = Object.assign({}, view.auth, next.auth || {});
+  view.settings = Object.assign({}, view.settings, next.settings || {});
+  view.connection = next.connection || view.connection;
+  view.servers = Array.isArray(next.servers) ? next.servers : view.servers;
+  view.dock = next.dock || view.dock;
+  applyShellState();
+  renderPillCurrent();
+  if (wasAuthenticated !== !!view.auth.authenticated) {
+    // 登出/会话失效时即使处于收起态也只清一次列表，避免旧节点 DOM 与 Set 长期驻留。
+    renderList();
+  }
+}
+
+function trimRendererMemory() {
+  for (const node of Array.from(el.toastHost.children)) removeToast(node);
+  cancelInertia();
+  if (scrollRaf) cancelAnimationFrame(scrollRaf);
+  scrollRaf = 0;
+  cancelDrawerScroll();
+  if (wheelSettleTimer) clearTimeout(wheelSettleTimer);
+  wheelSettleTimer = 0;
+  if (hintHideTimer) clearTimeout(hintHideTimer);
+  hintHideTimer = 0;
+  updateView = null;
+  // 清掉离屏断开节点可能留下的扩展状态键，避免 Set 长期持有已删除卡片。
+  for (const key of Array.from(expandedCards)) {
+    if (!cardViews.has(key)) expandedCards.delete(key);
+  }
+}
+window.NezhaRendererTrim = trimRendererMemory;
+
 async function bootstrap() {
   formatClock();
-  setInterval(formatClock, 1000);
   bindEvents();
   api.onState(applyState);
+  if (typeof api.onPillState === 'function') api.onPillState(applyPillState);
+  if (typeof api.onVisibility === 'function') {
+    api.onVisibility(payload => setWindowHidden(!(payload && payload.visible)));
+  }
+  if (typeof api.onTrim === 'function') api.onTrim(trimRendererMemory);
+  document.addEventListener('visibilitychange', () => setWindowHidden(document.hidden));
   api.onToast(payload => {
     if (payload && payload.message) showToast(payload.message, payload.kind);
   });
   if (typeof api.onUpdateStatus === 'function') {
     api.onUpdateStatus(next => {
       updateView = next;
+      if (windowHidden) return;
       renderUpdate();
     });
   }
   try {
     applyState(await api.getState());
+    setWindowHidden(!!document.hidden);
     if (typeof api.getUpdateState === 'function') {
       updateView = await api.getUpdateState();
       renderUpdate();
@@ -1778,3 +1998,5 @@ async function bootstrap() {
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);
+
+

@@ -125,7 +125,7 @@
 
 前往 [**Releases 页面**](https://github.com/kmnn111/nezha-sky/releases/latest) 下载最新安装包：
 
-- **`NezhaSky-Setup-1.0.0.exe`**：Windows 10 / 11 x64 NSIS 安装包，可选安装目录，自动创建桌面与开始菜单快捷方式（`NezhaSky 哪吒监控`）。
+- **`NezhaSky-Setup-1.0.1.exe`**：Windows 10 / 11 x64 NSIS 安装包，可选安装目录，自动创建桌面与开始菜单快捷方式（`NezhaSky 哪吒监控`）。
 - 首次运行后，点击左上角站点胶囊或设置按钮，填写哪吒监控面板地址、用户名与密码（或 API Token）。
 - 默认配置预填演示面板 `https://nezha.kmnn123.top` 与用户名 `admin`，**不包含任何默认密码或 Token**。
 
@@ -169,8 +169,8 @@ npm run build:release
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `NezhaSky-Setup-1.0.0.exe` | NSIS 安装包（x64，可选目录，桌面 / 开始菜单快捷方式） |
-| `NezhaSky-Setup-1.0.0.exe.blockmap` | 差分更新块映射 |
+| `NezhaSky-Setup-1.0.1.exe` | NSIS 安装包（x64，可选目录，桌面 / 开始菜单快捷方式） |
+| `NezhaSky-Setup-1.0.1.exe.blockmap` | 差分更新块映射 |
 | `latest.yml` | 更新元数据：`version` / `path` / `sha512` / `size` |
 
 `scripts/build-release.js` 会显式清除签名环境变量、剥离 `publisherName`，并在构建后严格校验 `latest.yml` 中的版本、ASCII 文件名与路径、SHA-512、大小与安装包完全一致，同时确认 `app-update.yml` 不含 `publisherName`。
@@ -272,3 +272,5 @@ nezha-sky/
   <br />
   如果 NezhaSky 让你的节点监控变得更舒服，欢迎点一颗 ⭐ <strong>Star</strong> 支持！
 </div>
+
+

@@ -146,37 +146,97 @@ body.docked:not(.expanded) #pill {
 .pill-badge {
   width: 40px;
   height: 40px;
-  color: #fff;
-  background: radial-gradient(circle at 30% 22%, #89ddff 0%, #46bdf0 40%, #36c7ae 100%);
-  border-color: rgba(255, 255, 255, 0.78);
+  color: #294b78;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.58) 34%, transparent 60%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(228, 242, 255, 0.68));
+  border-color: rgba(255, 255, 255, 0.92);
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.68),
-    inset 0 -3px 8px rgba(25, 131, 173, 0.16),
-    0 0 0 5px rgba(75, 188, 226, 0.13),
-    0 0 18px rgba(63, 196, 206, 0.46),
-    0 6px 12px -6px rgba(25, 98, 151, 0.56);
+    inset 0 1px 2px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 7px rgba(84, 126, 179, 0.13),
+    0 0 0 1px rgba(142, 185, 224, 0.18),
+    0 5px 11px -5px rgba(34, 82, 139, 0.36);
 }
 
-.pill-badge > i {
-  display: none;
-}
-
-.pill-badge.warn {
-  background: radial-gradient(circle at 30% 22%, #ffd596 0%, #f2a24e 43%, #df715c 100%);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.64),
-    0 0 0 5px rgba(239, 137, 80, 0.13),
-    0 0 18px rgba(235, 119, 78, 0.44),
-    0 6px 12px -6px rgba(153, 74, 42, 0.48);
-}
-
+.pill-badge.ok,
+.pill-badge.warn,
+.pill-badge.offline,
+.pill-badge.danger,
 .pill-badge.idle {
-  background: radial-gradient(circle at 30% 22%, #cbd8e9, #8fa3bc 53%, #7488a3);
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.54), 0 0 0 5px rgba(126, 150, 183, 0.11), 0 5px 12px -7px rgba(32, 55, 88, 0.34);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.58) 34%, transparent 60%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(228, 242, 255, 0.68));
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 7px rgba(84, 126, 179, 0.13),
+    0 0 0 1px rgba(142, 185, 224, 0.18),
+    0 5px 11px -5px rgba(34, 82, 139, 0.36);
 }
 
 .pill-badge > i {
-  background: #76f1c4;
+  position: absolute;
+  right: -1px;
+  top: auto;
+  bottom: -1px;
+  z-index: 2;
+  display: block;
+  width: 10.5px;
+  height: 10.5px;
+  border-radius: 50%;
+  background: #10B981;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 4px rgba(12, 70, 54, 0.34);
+}
+
+body[data-theme="dark"] .pill-badge {
+  color: #e8f1ff;
+  background:
+    radial-gradient(circle at 30% 18%, rgba(146, 176, 255, 0.28) 0%, transparent 48%),
+    linear-gradient(145deg, rgba(52, 69, 132, 0.94), rgba(23, 34, 79, 0.96));
+  border-color: rgba(196, 216, 255, 0.30);
+  box-shadow:
+    inset 0 1px 1px rgba(226, 237, 255, 0.24),
+    inset 0 -3px 8px rgba(3, 8, 31, 0.42),
+    0 0 0 1px rgba(9, 19, 55, 0.42),
+    0 6px 13px -6px rgba(0, 3, 22, 0.84);
+}
+
+body[data-theme="dark"] .pill-badge.ok,
+body[data-theme="dark"] .pill-badge.warn,
+body[data-theme="dark"] .pill-badge.offline,
+body[data-theme="dark"] .pill-badge.danger,
+body[data-theme="dark"] .pill-badge.idle {
+  background:
+    radial-gradient(circle at 30% 18%, rgba(146, 176, 255, 0.28) 0%, transparent 48%),
+    linear-gradient(145deg, rgba(52, 69, 132, 0.94), rgba(23, 34, 79, 0.96));
+  border-color: rgba(196, 216, 255, 0.30);
+  box-shadow:
+    inset 0 1px 1px rgba(226, 237, 255, 0.24),
+    inset 0 -3px 8px rgba(3, 8, 31, 0.42),
+    0 0 0 1px rgba(9, 19, 55, 0.42),
+    0 6px 13px -6px rgba(0, 3, 22, 0.84);
+}
+
+body[data-theme="dark"] .pill-badge > i {
+  border-color: #1b2852;
+  box-shadow: 0 1px 4px rgba(0, 3, 22, 0.62);
+}
+
+.pill-badge.warn > i {
+  background: #F59E0B;
+  box-shadow: 0 1px 4px rgba(122, 71, 0, 0.38);
+}
+
+.pill-badge.offline > i,
+.pill-badge.danger > i {
+  background: #EF4444;
+  box-shadow: 0 1px 4px rgba(120, 21, 21, 0.42);
+}
+
+.pill-badge.idle > i {
+  background: #94A3B8;
+  box-shadow: none;
 }
 
 .pill-view {
@@ -268,12 +328,12 @@ body[data-theme="dark"] .pill-number.offline {
   bottom: 2px;
   transform: translateX(-50%);
   color: var(--ink-soft);
-  font-size: 7px;
-  font-weight: 500;
-  line-height: 7px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 8px;
   letter-spacing: 0.4px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.42;
+  opacity: 0.60;
   pointer-events: none;
 }
 
@@ -683,44 +743,40 @@ body[data-theme="dark"] .flag-icon {
     0 1px 3px rgba(0, 2, 14, 0.48);
 }
 
-/* 节点卡片左侧品牌图标位：柔和品牌色淡底晕染 */
+/* 节点卡片左侧品牌图标位：清透玻璃底 + 官方本色 Logo */
 .node-mark {
   --brand: #5B8DEF;
-  color: var(--brand);
+  color: #355f96;
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--brand) 7%, rgba(255, 255, 255, 0.88)),
-    color-mix(in srgb, var(--brand) 19%, rgba(255, 255, 255, 0.55))
+    rgba(255, 255, 255, 0.94),
+    rgba(231, 242, 255, 0.58)
   );
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--brand) 17%, rgba(255, 255, 255, 0.62)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 5px 12px -8px color-mix(in srgb, var(--brand) 46%, transparent);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.86),
+    inset 0 -2px 5px rgba(79, 120, 179, 0.10),
+    0 5px 12px -8px color-mix(in srgb, var(--brand) 38%, transparent);
 }
 
 body[data-theme="dark"] .node-mark {
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--brand) 30%, rgba(31, 46, 84, 0.86)),
-    color-mix(in srgb, var(--brand) 13%, rgba(19, 30, 59, 0.9))
-  );
+  color: #e8f1ff;
+  background: linear-gradient(145deg, rgba(50, 68, 130, 0.90), rgba(22, 33, 77, 0.94));
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--brand) 30%, rgba(255, 255, 255, 0.08)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(190, 211, 255, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
     0 6px 14px -9px rgba(0, 2, 16, 0.7);
 }
 
 .node-mark svg,
 .node-mark .brand-icon {
-  width: 19px;
-  height: 19px;
-  stroke-width: 1.55;
+  width: 21px;
+  height: 21px;
 }
 
-/* 离线仍保留品牌识别，仅略微收敛亮度，由状态胶囊与文字表达告警 */
+/* 离线仍保留官方品牌色识别，仅略微收敛亮度，由状态胶囊与文字表达告警 */
 .node-card.offline .node-mark {
-  color: var(--brand);
-  opacity: 0.78;
+  color: #64748b;
+  opacity: 0.84;
 }
 
 /* 节点卡片标题行：迷你国旗 + 名称 */
@@ -745,10 +801,13 @@ body[data-theme="dark"] .node-mark {
 
 /* 吸顶胶囊：品牌徽章 + 国旗 + 名称 + 指标 */
 #pill .pill-badge .brand-icon {
-  width: 23px;
-  height: 23px;
-  color: #fff;
-  filter: drop-shadow(0 1px 1px rgba(16, 52, 96, 0.22));
+  width: 25px;
+  height: 25px;
+  filter: drop-shadow(0 1.5px 1.5px rgba(23, 58, 105, 0.20));
+}
+
+body[data-theme="dark"] #pill .pill-badge .brand-icon {
+  filter: drop-shadow(0 1.5px 2px rgba(0, 4, 24, 0.48));
 }
 
 .pill-site {
@@ -809,7 +868,7 @@ body[data-theme="dark"] #pill:not(.online) .pill-live {
 
 body[data-theme="dark"] #pill .pill-progress {
   color: rgba(216, 230, 255, 0.72);
-  opacity: 0.58;
+  opacity: 0.74;
 }
 
 /* ---------- OTA 更新：主窗轻提示横幅 + 设置抽屉「软件更新」 ---------- */
@@ -1142,5 +1201,420 @@ body[data-theme="dark"] .update-progress-fill {
   .update-progress-fill {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* ==========================================================================
+   v1.0.1 · 灵动岛液态形变 + 拟物玻璃圆环仪表（零实时背景模糊）
+   ========================================================================== */
+:root {
+  --collapse-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --pill-clip: inset(8px 86px 568px 86px round 32px);
+}
+
+/* 单一连续玻璃壳：收起时裁切到胶囊轮廓，展开时液态撑满 420×640。 */
+#frame {
+  clip-path: inset(0px 0px 0px 0px round 26px);
+  transform: scale(1);
+  transform-origin: 50% 0;
+  will-change: clip-path, transform;
+  transition:
+    clip-path 0.36s var(--spring),
+    transform 0.36s var(--spring),
+    background 0.36s var(--spring),
+    box-shadow 0.36s var(--spring);
+}
+
+body.docked:not(.expanded) #frame {
+  clip-path: var(--pill-clip);
+  transform: scale(0.985);
+  background: transparent;
+  box-shadow: none;
+  transition:
+    clip-path 0.28s var(--collapse-ease),
+    transform 0.28s var(--collapse-ease),
+    background 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+/* 大窗内容错峰淡入上浮；收起时 130ms 快速让位给几何形变。 */
+#app {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.24s ease, transform 0.30s var(--spring);
+}
+
+body.docked:not(.expanded) #app {
+  opacity: 1;
+  transform: none;
+  pointer-events: none;
+  transition: none;
+}
+
+#app > .topbar,
+#app > .update-banner,
+#app > .hero,
+#app > .status-banner,
+#app > .view-section {
+  --enter-delay: 60ms;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.24s ease var(--enter-delay),
+    transform 0.34s var(--spring) var(--enter-delay);
+}
+
+#app > .hero { --enter-delay: 80ms; }
+#app > .status-banner { --enter-delay: 110ms; }
+#app > .view-section { --enter-delay: 140ms; }
+
+body.docked:not(.expanded) #app > .topbar,
+body.docked:not(.expanded) #app > .update-banner,
+body.docked:not(.expanded) #app > .hero,
+body.docked:not(.expanded) #app > .status-banner,
+body.docked:not(.expanded) #app > .view-section {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.13s ease 0s, transform 0.13s ease 0s;
+}
+
+body.drawer-open #app {
+  opacity: 0.42;
+  transform: scale(0.985);
+}
+
+/* 胶囊在展开时 120ms 融入玻璃壳；收回时在后半段（120→260ms）柔和显形。 */
+#pill {
+  will-change: opacity, transform;
+  transition: opacity 0.20s ease, transform 0.30s var(--spring);
+}
+
+body.docked.expanded #pill {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.94);
+  transition: opacity 0.12s ease, transform 0.20s var(--spring);
+}
+
+body.docked.morph-collapsing:not(.expanded) #pill {
+  opacity: 0;
+  transform: translateY(-5px) scale(0.95);
+  animation: pill-reemerge 0.28s var(--collapse-ease) both;
+}
+
+@keyframes pill-reemerge {
+  0%, 42% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.95);
+  }
+  90%, 100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 不可见的大窗与托盘隐藏态：暂停所有常驻动画，避免空转绘制。 */
+body.window-hidden *,
+body.window-hidden *::before,
+body.window-hidden *::after,
+body.docked:not(.expanded) #app *,
+body.docked:not(.expanded) #app *::before,
+body.docked:not(.expanded) #app *::after,
+body.docked:not(.expanded) .sky-layer *,
+body.docked:not(.expanded) .sky-layer *::before,
+body.docked:not(.expanded) .sky-layer *::after {
+  animation-play-state: paused !important;
+}
+
+/* ---------- 拟物玻璃圆环仪表：46×46，替代旧 28px 大字 ---------- */
+.pill-gauge {
+  --gauge-a: #53d7ff;
+  --gauge-b: #45d7a2;
+  --gauge-glow: rgba(65, 190, 214, 0.50);
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.36) 31%, transparent 55%),
+    radial-gradient(circle at 50% 54%, #eaf6ff 0 46%, #c4dff7 74%, #f7fcff 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 4px rgba(57, 104, 159, 0.24),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.92),
+    inset 1px 0 2px rgba(255, 255, 255, 0.56),
+    0 1px 0 rgba(255, 255, 255, 0.96),
+    0 0 0 1px rgba(143, 188, 230, 0.22),
+    0 0 13px var(--gauge-glow),
+    0 5px 9px -5px rgba(30, 77, 132, 0.42);
+}
+
+.pill-gauge[data-level="warn"] {
+  --gauge-a: #ffd17d;
+  --gauge-b: #ff9b52;
+  --gauge-glow: rgba(255, 163, 76, 0.52);
+}
+
+.pill-gauge[data-level="danger"] {
+  --gauge-a: #ffa095;
+  --gauge-b: #ff5d74;
+  --gauge-glow: rgba(255, 94, 113, 0.56);
+}
+
+.pill-gauge[data-level="offline"] {
+  --gauge-a: #c37a80;
+  --gauge-b: #e29198;
+  --gauge-glow: rgba(190, 88, 98, 0.28);
+}
+
+body[data-theme="dark"] .pill-gauge {
+  background:
+    radial-gradient(circle at 33% 23%, rgba(167, 196, 255, 0.30) 0%, transparent 40%),
+    radial-gradient(circle at 50% 56%, #182b54 0 47%, #0e1b3b 75%, #293966 100%);
+  border-color: rgba(207, 225, 255, 0.22);
+  box-shadow:
+    inset 0 2px 5px rgba(1, 5, 23, 0.68),
+    inset 0 -1px 2px rgba(137, 170, 255, 0.22),
+    inset 1px 0 2px rgba(123, 158, 245, 0.16),
+    0 1px 0 rgba(205, 224, 255, 0.14),
+    0 0 0 1px rgba(88, 119, 205, 0.22),
+    0 0 14px var(--gauge-glow),
+    0 5px 10px -5px rgba(0, 3, 20, 0.84);
+}
+
+.pill-gauge[data-level="normal"] .pill-arc-a { stop-color: #58d9ff; }
+.pill-gauge[data-level="normal"] .pill-arc-b { stop-color: #46dba4; }
+.pill-gauge[data-level="warn"] .pill-arc-a { stop-color: #ffd684; }
+.pill-gauge[data-level="warn"] .pill-arc-b { stop-color: #ff9a50; }
+.pill-gauge[data-level="danger"] .pill-arc-a { stop-color: #ffab9d; }
+.pill-gauge[data-level="danger"] .pill-arc-b { stop-color: #ff5a72; }
+.pill-gauge[data-level="offline"] .pill-arc-a { stop-color: #c58087; }
+.pill-gauge[data-level="offline"] .pill-arc-b { stop-color: #e19299; }
+
+.pill-gauge-ring {
+  position: absolute;
+  inset: 0;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pill-gauge-ticks circle {
+  fill: rgba(74, 119, 166, 0.40);
+  stroke: none;
+}
+
+body[data-theme="dark"] .pill-gauge-ticks circle {
+  fill: rgba(164, 190, 245, 0.38);
+}
+
+.pill-gauge-track {
+  fill: none;
+  stroke: rgba(70, 113, 161, 0.16);
+  stroke-width: 2.3;
+}
+
+body[data-theme="dark"] .pill-gauge-track {
+  stroke: rgba(5, 12, 34, 0.62);
+}
+
+.pill-gauge-arc {
+  fill: none;
+  stroke: url(#pillArcGrad);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 109.33;
+  stroke-dashoffset: 109.33;
+  opacity: 0.96;
+  filter: drop-shadow(0 0 2px var(--gauge-glow));
+  transition:
+    stroke-dashoffset 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.pill-gauge[data-level="offline"] .pill-gauge-arc {
+  stroke-dasharray: 1.4 4.1;
+  stroke-dashoffset: 0;
+  opacity: 0.62;
+  transition: stroke-dasharray 0.3s ease, opacity 0.3s ease;
+}
+
+.pill-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.pill-gauge-label {
+  color: rgba(41, 73, 111, 0.68);
+  font-size: 6.2px;
+  font-weight: 700;
+  line-height: 7px;
+  letter-spacing: 0.62px;
+}
+
+.pill-gauge-value {
+  display: block;
+  max-width: 33px;
+  overflow: hidden;
+  color: #173354;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 13px;
+  letter-spacing: -0.28px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+body[data-theme="dark"] .pill-gauge-label {
+  color: rgba(203, 220, 255, 0.64);
+}
+
+body[data-theme="dark"] .pill-gauge-value {
+  color: #f2f7ff;
+  text-shadow: 0 1px 2px rgba(0, 3, 20, 0.62);
+}
+
+.pill-gauge[data-level="offline"] .pill-gauge-value {
+  max-width: none;
+  padding: 1px 3.5px 1.5px;
+  border-radius: 5px;
+  color: #b34c54;
+  background: rgba(218, 93, 103, 0.13);
+  border: 1px solid rgba(207, 87, 97, 0.24);
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 9px;
+  letter-spacing: 0.55px;
+  text-shadow: none;
+}
+
+body[data-theme="dark"] .pill-gauge[data-level="offline"] .pill-gauge-value {
+  color: #ff9da3;
+  background: rgba(255, 104, 116, 0.14);
+  border-color: rgba(255, 125, 136, 0.25);
+}
+
+.pill-gauge-offline {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 12px;
+  height: 12px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  color: #c85d64;
+  background: #fff4f5;
+  border: 1px solid rgba(202, 87, 97, 0.42);
+  box-shadow: 0 2px 4px -2px rgba(109, 30, 38, 0.45);
+}
+
+body[data-theme="dark"] .pill-gauge-offline {
+  color: #ff9da3;
+  background: #301c35;
+  border-color: rgba(255, 130, 140, 0.34);
+}
+
+.pill-gauge[data-level="offline"] .pill-gauge-offline { display: grid; }
+
+.pill-gauge-offline svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 1.25;
+}
+
+/* ---------- 设置抽屉：胶囊主指标分段选择 ---------- */
+.metric-preference {
+  margin-top: 10px;
+  padding: 10px 10px 9px;
+  border-radius: 15px;
+  background: var(--paper-soft);
+  border: 1px solid var(--border-soft);
+}
+
+.metric-preference-copy b,
+.metric-preference-copy small {
+  display: block;
+}
+
+.metric-preference-copy b {
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.metric-preference-copy small {
+  margin-top: 1px;
+  color: var(--ink-faint);
+  font-size: 8px;
+  line-height: 12px;
+}
+
+.metric-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 8px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--track);
+  box-shadow: inset 0 1px 2px rgba(34, 67, 108, 0.13);
+}
+
+.metric-choice {
+  height: 27px;
+  padding: 0 2px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    color 0.2s ease,
+    background 0.24s var(--spring),
+    box-shadow 0.24s var(--spring),
+    transform 0.18s var(--spring);
+}
+
+.metric-choice:active { transform: scale(0.95); }
+
+.metric-choice.active {
+  color: var(--blue);
+  background: var(--paper-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 4px 9px -5px rgba(39, 91, 164, 0.56);
+}
+
+body[data-theme="dark"] .metric-choice.active {
+  color: #b8d8ff;
+  background: rgba(66, 104, 181, 0.44);
+  box-shadow:
+    inset 0 1px 0 rgba(201, 222, 255, 0.18),
+    0 4px 10px -5px rgba(0, 3, 20, 0.86);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #frame,
+  #app,
+  #app > *,
+  #pill,
+  .pill-gauge-arc,
+  .metric-choice {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
   }
 }

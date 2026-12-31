@@ -9,7 +9,7 @@
    * Unchanged lists perform zero DOM writes; only inserted, removed or moved
    * records touch the live document.
    */
-  function reconcileKeyed(container, keys, records, createRecord) {
+  function reconcileKeyed(container, keys, records, createRecord, onRemove) {
     const wanted = new Set(keys);
     let removed = 0;
     let inserted = 0;
@@ -18,7 +18,13 @@
     for (const [key, record] of records) {
       if (wanted.has(key)) continue;
       if (record.node && record.node.parentNode === container) container.removeChild(record.node);
+      if (typeof record.dispose === 'function') {
+        try { record.dispose(); } catch (_) {}
+      }
       records.delete(key);
+      if (typeof onRemove === 'function') {
+        try { onRemove(record, key); } catch (_) {}
+      }
       removed += 1;
     }
 

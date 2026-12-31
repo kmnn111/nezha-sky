@@ -14,6 +14,7 @@ const { ensureAuthenticated } = require(path.join(__dirname, '..', 'src', 'core'
 const { NezhaService } = require(path.join(__dirname, '..', 'src', 'core', 'nezha-service.js'));
 const { NativeWebSocket, acceptKey } = require(path.join(__dirname, '..', 'src', 'core', 'native-websocket.js'));
 const dock = require(path.join(__dirname, '..', 'src', 'lib', 'dock-geom.js'));
+const dockMorph = require(path.join(__dirname, '..', 'src', 'lib', 'dock-morph.js'));
 const { reconcileKeyed } = require(path.join(__dirname, '..', 'src', 'lib', 'keyed-dom.js'));
 const { safeExternalUrl } = require(path.join(__dirname, '..', 'src', 'lib', 'url-policy.js'));
 const pillCarousel = require(path.join(__dirname, '..', 'src', 'lib', 'pill-carousel.js'));
@@ -389,6 +390,10 @@ test('dock-geom 多屏吸附：负坐标、DPI 宽度、边缘夹紧与拔屏恢
   assert.deepEqual(dock.pillShapeRect(), { x: 78, y: 0, width: 264, height: 80 });
   assert.equal(264 - dock.PILL_W, 16, '胶囊左右各保留 8px 透明安全边距');
   assert.equal(80 - dock.PILL_H, 16, '胶囊上下各保留 8px 透明安全边距');
+  assert.deepEqual(dock.pillVisualClip(), { top: 8, right: 86, bottom: 568, left: 86, radius: 32 });
+  const clip = dock.pillVisualClip();
+  assert.equal(dock.BASE_H - clip.top - clip.bottom, dock.PILL_H, 'CSS clip-path 与 64px 胶囊高度严格对齐');
+  assert.equal(dock.BASE_W - clip.left - clip.right, dock.PILL_W, 'CSS clip-path 与 248px 胶囊宽度严格对齐');
 });
 
 test('Keyed DOM 增量复用：同键同序零写入，仅增删或排序变化时移动已有节点', () => {
@@ -635,6 +640,189 @@ test('吸顶胶囊 WS 刷新：保持当前帧索引与计时不被重置，排�
   assert.deepEqual(afterReorder, { index: 1, key: 'node:1' }, '离线状态变化导致重排时仍展示同一节点帧');
 });
 
+test('胶囊拟物表盘：5 种主指标统一输出 metricKey/label/displayValue/percent/level/offline', () => {
+  const server = {
+    id: '1',
+    online: true,
+    cpu: 78.4,
+    mem: 72.5,
+    memUsed: 4.2 * 1024 ** 3,
+    disk: 64,
+    diskUsed: 210 * 1024 ** 3,
+    load1: 0.42,
+    loadPct: 10.5,
+    cores: 4,
+    netInSpeed: 1024 ** 2 * 1.5,
+    netOutSpeed: 0
+  };
+  const cpu = pillCarousel.buildGaugeData(server, 'cpu');
+  assert.equal(cpu.metricKey, 'cpu');
+  assert.equal(cpu.label, 'CPU');
+  assert.equal(cpu.displayValue, '78%');
+  assert.equal(cpu.percent, 78.4);
+  assert.equal(cpu.level, 'warn');
+  assert.equal(cpu.offline, false);
+
+  const memory = pillCarousel.buildGaugeData(server, 'memory');
+  assert.equal(memory.label, 'MEM');
+  assert.equal(memory.displayValue, '4.2G', '内存圆心显示已用容量，弧长仍按使用率');
+  assert.equal(memory.percent, 72.5);
+  assert.equal(memory.level, 'normal');
+
+  const disk = pillCarousel.buildGaugeData(server, 'disk');
+  assert.equal(disk.label, 'DSK');
+  assert.equal(disk.displayValue, '210G');
+  assert.equal(disk.percent, 64);
+
+  const load = pillCarousel.buildGaugeData(server, 'load');
+  assert.equal(load.label, 'LD');
+  assert.equal(load.displayValue, '0.42');
+  assert.equal(load.percent, 10.5);
+  const loadFallback = pillCarousel.buildGaugeData({ online: true, load1: 1.2, cores: 4 }, 'load');
+  assert.equal(loadFallback.percent, 30, '缺少 loadPct 时按 load1 / CPU 核数归一化');
+
+  const network = pillCarousel.buildGaugeData(server, 'network');
+  assert.equal(network.label, 'NET');
+  assert.equal(network.displayValue, '1.5M');
+  assert.ok(Math.abs(network.percent - pillCarousel.networkPercent(1024 ** 2 * 1.5)) < 1e-9);
+  assert.ok(network.percent > 0 && network.percent < 100);
+
+  assert.equal(pillCarousel.buildGaugeData(server, 'unknown').metricKey, 'cpu', '非法配置回退 CPU');
+  const frames = pillCarousel.buildPillFrames({ authenticated: true, servers: [server], pillMetric: 'network' });
+  assert.equal(frames[0].gauge.metricKey, 'network');
+  assert.equal(frames[0].gauge.displayValue, '1.5M');
+});
+
+test('胶囊表盘边界：75/90 分级、离线 OFF/虚线、空闲占位与对数网速刻度', () => {
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: 74.9 }, 'cpu').level, 'normal');
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: 75 }, 'cpu').level, 'warn');
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: 89.9 }, 'cpu').level, 'warn');
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: 90 }, 'cpu').level, 'danger');
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: 140 }, 'cpu').percent, 100);
+  assert.equal(pillCarousel.buildGaugeData({ online: true, cpu: -5 }, 'cpu').percent, 0);
+  assert.equal(pillCarousel.buildGaugeData({ online: true, mem: 80 }, 'memory').displayValue, '80%', '无容量时以百分比兜底');
+  assert.equal(pillCarousel.buildGaugeData({ online: true, disk: 90 }, 'disk').displayValue, '90%');
+
+  const offline = pillCarousel.buildGaugeData({ online: false, cpu: 99, netInSpeed: 999 }, 'network');
+  assert.equal(offline.offline, true);
+  assert.equal(offline.level, 'offline');
+  assert.equal(offline.displayValue, 'OFF');
+  assert.equal(offline.percent, 0);
+
+  const empty = pillCarousel.buildGaugeData(null, 'memory');
+  assert.equal(empty.offline, true);
+  assert.equal(empty.displayValue, '--');
+  const idle = pillCarousel.buildPillFrames({ authenticated: false });
+  assert.equal(idle[0].gauge.metricKey, 'cpu');
+  assert.equal(idle[0].gauge.offline, true);
+
+  assert.equal(pillCarousel.networkPercent(0), 0);
+  assert.equal(pillCarousel.networkPercent(pillCarousel.NETWORK_ARC_MAX), 100);
+  assert.equal(pillCarousel.networkPercent(pillCarousel.NETWORK_ARC_MAX * 64), 100, '超高速率封顶 100%');
+  const low = pillCarousel.networkPercent(64 * 1024);
+  const mid = pillCarousel.networkPercent(64 * 1024 ** 2);
+  const high = pillCarousel.networkPercent(64 * 1024 ** 3);
+  assert.ok(low > 0 && low < mid && mid < high, '网速弧随速率单调递增');
+  assert.equal(pillCarousel.normalizePillMetric('network'), 'network');
+  assert.equal(pillCarousel.normalizePillMetric(''), 'cpu');
+});
+
+test('胶囊 ↔ 大窗形变状态机：320ms 后收形状，过程中反向展开可取消', () => {
+  assert.equal(dockMorph.MORPH_EXPAND_MS, 360);
+  assert.equal(dockMorph.MORPH_COLLAPSE_MS, 280);
+  assert.equal(dockMorph.COLLAPSE_SHAPE_DELAY, 320);
+  assert.ok(dockMorph.COLLAPSE_SHAPE_DELAY > dockMorph.MORPH_COLLAPSE_MS, '主进程收形状必须晚于 CSS 收缩完成');
+
+  let now = 0;
+  let nextId = 0;
+  const timers = new Map();
+  const events = [];
+  const controller = dockMorph.createDockShapeController({
+    setFullShape: () => events.push('full'),
+    setPillShape: () => events.push('pill'),
+    beforeCollapseShape: () => events.push('persist'),
+    setTimeoutFn: (fn, ms) => {
+      const id = ++nextId;
+      timers.set(id, { at: now + ms, fn });
+      return id;
+    },
+    clearTimeoutFn: id => timers.delete(id)
+  });
+  const advance = ms => {
+    now += ms;
+    for (const [id, timer] of Array.from(timers)) {
+      if (timer.at <= now) {
+        timers.delete(id);
+        timer.fn();
+      }
+    }
+  };
+
+  assert.equal(controller.collapse(), true);
+  assert.equal(controller.isCollapsePending(), true);
+  assert.equal(controller.collapse(), false, '重复收起不会重置 320ms 倒计时');
+  advance(319);
+  assert.deepEqual(events, [], '动画未彻底结束前不得提前 setPillShape');
+  advance(1);
+  assert.deepEqual(events, ['persist', 'pill']);
+  assert.equal(controller.isCollapsePending(), false);
+
+  events.length = 0;
+  controller.expand();
+  assert.deepEqual(events, ['full'], '展开立即 setFullShape，不等待任何定时器');
+  controller.collapse();
+  advance(200);
+  assert.equal(events.filter(item => item === 'pill').length, 0);
+  controller.expand();
+  assert.equal(controller.isCollapsePending(), false, '收缩途中再次展开必须取消 setPillShape');
+  advance(500);
+  assert.deepEqual(events, ['full', 'full'], '取消后 500ms 内不得再回收到胶囊形状');
+
+  events.length = 0;
+  controller.collapse();
+  controller.expand();
+  controller.collapse();
+  controller.expand();
+  advance(1000);
+  assert.deepEqual(events, ['full', 'full'], '快速往返只保留完整画布，不会残留半透明点击区域');
+
+  const timed = dockMorph.createDockShapeController({
+    setFullShape: () => events.push('snap-full'),
+    setPillShape: () => events.push('snap-pill')
+  });
+  timed.snapPill();
+  assert.equal(timed.getPhase(), 'collapsed');
+  timed.snapFull();
+  assert.equal(timed.getPhase(), 'expanded');
+});
+
+test('Keyed DOM 移除节点时调用 dispose 并删除 Map 引用', () => {
+  const container = {
+    children: [],
+    get firstElementChild() { return this.children[0] || null; },
+    insertBefore(node) {
+      if (node.parentNode) node.parentNode.children.splice(node.parentNode.children.indexOf(node), 1);
+      node.parentNode = this;
+      this.children.push(node);
+    },
+    removeChild(node) {
+      this.children.splice(this.children.indexOf(node), 1);
+      node.parentNode = null;
+    }
+  };
+  const records = new Map();
+  const disposed = [];
+  const removed = [];
+  const create = key => ({ node: { key, parentNode: null, nextElementSibling: null }, dispose() { disposed.push(key); } });
+  reconcileKeyed(container, ['a', 'b'], records, create, record => removed.push(record));
+  assert.equal(records.size, 2);
+  const result = reconcileKeyed(container, [], records, create, record => removed.push(record));
+  assert.equal(result.removed, 2);
+  assert.equal(records.size, 0, 'Map 不再保留已下线节点');
+  assert.deepEqual(disposed.sort(), ['a', 'b']);
+  assert.equal(removed.length, 2);
+});
+
 test('品牌识别：优先识别现有阿里云 / 飞牛 fnOS / 绿联 NAS，并覆盖主流云、NAS 与系统兜底', () => {
   const brandIcons = require(path.join(__dirname, '..', 'src', 'lib', 'brand-icons.js'));
   const cases = [
@@ -687,30 +875,51 @@ test('品牌识别：优先识别现有阿里云 / 飞牛 fnOS / 绿联 NAS，�
   assert.equal(brandIcons.detectBrand('飞牛 fnOS 家庭云盘'), 'fnos', '也支持直接传入文本');
 });
 
-test('品牌 SVG：统一 24×24 内联矢量、品牌色与胶囊白色适配', () => {
+test('品牌 SVG：统一 24×24 内联矢量，并使用各厂商官方本色', () => {
   const brandIcons = require(path.join(__dirname, '..', 'src', 'lib', 'brand-icons.js'));
   const aliyun = brandIcons.brandIconSvg({ name: '阿里云杭州' });
   assert.match(aliyun, /^<svg class="brand-icon brand-aliyun"/);
   assert.match(aliyun, /viewBox="0 0 24 24"/);
   assert.match(aliyun, /color:#FF6A00/);
+  assert.match(aliyun, /#FF6A00/);
   assert.match(aliyun, /data-brand="aliyun"/);
   assert.doesNotMatch(aliyun, /<img|https?:|data:image/);
 
   const fnos = brandIcons.brandIconSvg('fnos');
   assert.match(fnos, /brand-fnos/);
-  assert.match(fnos, /color:#2563EB/);
+  assert.match(fnos, /color:#1D63ED/);
+  assert.match(fnos, /#38BDF8/);
   const ugreen = brandIcons.brandIconSvg('ugreen');
   assert.match(ugreen, /brand-ugreen/);
-  assert.match(ugreen, /color:#10B981/);
+  assert.match(ugreen, /color:#00B578/);
+  assert.match(ugreen, /#00B578/);
 
-  const white = brandIcons.brandIconSvg('ugreen', { tone: 'mono' });
-  assert.match(white, /viewBox="0 0 24 24"/);
-  assert.doesNotMatch(white, /style="color:/, '胶囊徽章用纯白 currentColor，不写死品牌色');
+  const officialColors = {
+    tencent: '#006EFF',
+    huawei: '#CF0A2C',
+    aws: '#FF9900',
+    azure: '#0078D4',
+    gcp: '#EA4335',
+    cloudflare: '#F38020',
+    oracle: '#F80000',
+    synology: '#0086E5',
+    qnap: '#00A0E9',
+    pve: '#E57000',
+    ubuntu: '#E95420',
+    debian: '#D70A53',
+    windows: '#00A4EF',
+    docker: '#2496ED',
+    raspberry: '#C51A4A'
+  };
+  for (const [key, color] of Object.entries(officialColors)) {
+    assert.match(brandIcons.brandIconSvg(key), new RegExp(color, 'i'), `${key} 应含官方色 ${color}`);
+  }
 
   for (const key of Object.keys(brandIcons.BRANDS)) {
     const svg = brandIcons.brandIconSvg(key);
     assert.match(svg, /viewBox="0 0 24 24"/, `${key} 必须使用 24×24 viewBox`);
     assert.ok(svg.length > 120, `${key} 应包含实际矢量图形`);
+    assert.doesNotMatch(svg, /currentColor/i, `${key} 不应被容器统一涂成单色`);
     assert.ok(brandIcons.brandMeta(key).color.match(/^#[0-9A-F]{6}$/i), `${key} 品牌色必须是合法十六进制`);
   }
 });

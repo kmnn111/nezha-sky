@@ -35,6 +35,7 @@ class NezhaService {
     this.pollTimer = null;
     this.polling = false;
     this.pollPromise = null;
+    this.sessionId = 0;
   }
 
   async _rawJson(baseUrl, path, { method = 'GET', token = '', body, timeout = 15000, origin } = {}) {
@@ -144,8 +145,10 @@ class NezhaService {
   }
 
   async _authorizedCall(path, options = {}, allowRetry = true) {
+    const session = this.sessionId;
     const auth = this.getAuth();
     const result = await this._rawJson(auth.baseUrl, path, Object.assign({}, options, { token: auth.token }));
+    if (session !== this.sessionId) throw new Error('会话已停止，忽略过期响应');
     if (isUnauthorizedPayload(result.data, result.response.status)) {
       if (allowRetry && await this.onUnauthorized()) {
         return this._authorizedCall(path, options, false);
@@ -214,6 +217,7 @@ class NezhaService {
   }
 
   startRealtime() {
+    this.sessionId++;
     this.stopped = false;
     this.wsAttempt = 0;
     this._connectRealtime();
@@ -221,15 +225,23 @@ class NezhaService {
   }
 
   stop() {
+    this.sessionId++;
     this.stopped = true;
     this.wsGeneration++;
     this.stopPolling();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     if (this.ws) {
-      try { this.ws.removeAllListeners(); this.ws.close(1000, 'client stop'); } catch (_) {}
+      const ws = this.ws;
+      this.ws = null;
+      try {
+        ws.removeAllListeners();
+        // close 内部仍保留本地清理；主动断开后不会回调上层重连逻辑。
+        ws.close(1000, 'client stop');
+      } catch (_) {}
     }
-    this.ws = null;
+    this.polling = false;
+    this.pollPromise = null;
     this.onWsState('offline', 0);
   }
 
@@ -296,7 +308,8 @@ class NezhaService {
     });
     ws.on('close', async (code, reason) => {
       if (generation !== this.wsGeneration) return;
-      this.ws = null;
+      if (this.ws === ws) this.ws = null;
+      try { ws.removeAllListeners(); } catch (_) {}
       if (this.stopped) return;
       if (authRejected || /unauthor|401/i.test(reason) || code === 4401 || code === 1008) {
         const recovered = await this.onUnauthorized();

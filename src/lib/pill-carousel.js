@@ -11,6 +11,16 @@
   const HIGH_LOAD = 85;
   const OVERVIEW_KEY = 'overview';
   const IDLE_KEY = 'idle';
+  const PILL_METRICS = ['cpu', 'memory', 'disk', 'load', 'network'];
+  const METRIC_META = {
+    cpu: { label: 'CPU' },
+    memory: { label: 'MEM' },
+    disk: { label: 'DSK' },
+    load: { label: 'LD' },
+    network: { label: 'NET' }
+  };
+  // 网速弧使用 0..1GiB/s 的对数刻度，低速也能有可辨识的脉冲，高速不会瞬间顶满。
+  const NETWORK_ARC_MAX = 1024 * 1024 * 1024;
 
   function safeNumber(value, fallback = 0) {
     const n = Number(value);
@@ -31,6 +41,100 @@
     }
     const digits = i === 0 ? 0 : (n >= 100 ? 0 : 1);
     return `${n.toFixed(digits)}${units[i]}`;
+  }
+
+  function fmtCompactSize(value) {
+    let n = Math.max(0, safeNumber(value));
+    const units = ['B', 'K', 'M', 'G', 'T'];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) {
+      n /= 1024;
+      i++;
+    }
+    const digits = i === 0 ? 0 : (n >= 100 ? 0 : 1);
+    return `${n.toFixed(digits)}${units[i]}`;
+  }
+
+  function normalizePillMetric(value) {
+    const key = String(value == null ? '' : value);
+    return PILL_METRICS.includes(key) ? key : 'cpu';
+  }
+
+  function gaugeLevel(percent, offline) {
+    if (offline) return 'offline';
+    const p = clamp(safeNumber(percent), 0, 100);
+    if (p >= 90) return 'danger';
+    if (p >= 75) return 'warn';
+    return 'normal';
+  }
+
+  function networkPercent(speed) {
+    const bytes = Math.max(0, safeNumber(speed));
+    if (!bytes) return 0;
+    return clamp(Math.log1p(bytes) / Math.log1p(NETWORK_ARC_MAX) * 100, 0, 100);
+  }
+
+  /**
+   * 胶囊右侧拟物表盘的统一数据契约。
+   * percent 只决定弧长；displayValue 是圆心小号等宽主值，可与百分比不同（如内存 4.2G）。
+   */
+  function buildGaugeData(server, pillMetric = 'cpu') {
+    const metricKey = normalizePillMetric(pillMetric);
+    const label = METRIC_META[metricKey].label;
+    if (!server || typeof server !== 'object') {
+      return { metricKey, label, displayValue: '--', percent: 0, level: 'offline', offline: true };
+    }
+    const online = !!server.online;
+    if (!online) {
+      return { metricKey, label, displayValue: 'OFF', percent: 0, level: 'offline', offline: true };
+    }
+    let percent = 0;
+    let displayValue = '';
+    switch (metricKey) {
+      case 'memory': {
+        percent = clamp(safeNumber(server.mem), 0, 100);
+        displayValue = safeNumber(server.memUsed) > 0
+          ? fmtCompactSize(server.memUsed)
+          : `${Math.round(percent)}%`;
+        break;
+      }
+      case 'disk': {
+        percent = clamp(safeNumber(server.disk), 0, 100);
+        displayValue = safeNumber(server.diskUsed) > 0
+          ? fmtCompactSize(server.diskUsed)
+          : `${Math.round(percent)}%`;
+        break;
+      }
+      case 'load': {
+        const load1 = Math.max(0, safeNumber(server.load1));
+        const cores = Math.max(1, Math.round(safeNumber(server.cores, 1)));
+        percent = typeof server.loadPct === 'number' && Number.isFinite(server.loadPct)
+          ? clamp(server.loadPct, 0, 100)
+          : clamp(load1 / cores * 100, 0, 100);
+        displayValue = load1 >= 10 ? load1.toFixed(1) : load1.toFixed(2);
+        break;
+      }
+      case 'network': {
+        const speed = Math.max(0, safeNumber(server.netInSpeed)) + Math.max(0, safeNumber(server.netOutSpeed));
+        percent = networkPercent(speed);
+        displayValue = fmtCompactSize(speed);
+        break;
+      }
+      case 'cpu':
+      default: {
+        percent = clamp(safeNumber(server.cpu), 0, 100);
+        displayValue = `${Math.round(percent)}%`;
+        break;
+      }
+    }
+    return {
+      metricKey,
+      label,
+      displayValue,
+      percent,
+      level: gaugeLevel(percent, false),
+      offline: false
+    };
   }
 
   /** 与节点列表保持同一当前排序（在线优先、按 id），再把离线节点稳定前置。 */
@@ -61,8 +165,9 @@
    * - 未登录 / 连接中 / 0 台服务器：仅一个站点总览兜底帧；
    * - 已登录且存在 ≥ 1 台服务器：只包含真实服务器节点帧，绝不混入总览帧。
    */
-  function buildPillFrames({ authenticated = false, servers = [], siteName = 'NezhaSky', wsConnected = false, serviceDown = 0 } = {}) {
+  function buildPillFrames({ authenticated = false, servers = [], siteName = 'NezhaSky', wsConnected = false, serviceDown = 0, pillMetric = 'cpu' } = {}) {
     const safeSite = String(siteName == null || siteName === '' ? 'NezhaSky' : siteName);
+    const metricKey = normalizePillMetric(pillMetric);
     if (!authenticated) {
       return [{
         key: IDLE_KEY,
@@ -79,6 +184,7 @@
         brand: null,
         countryCode: '',
         countryName: '',
+        gauge: buildGaugeData(null, metricKey),
         aria: `${safeSite} · 未连接监控面板`
       }];
     }
@@ -103,6 +209,7 @@
         brand: null,
         countryCode: '',
         countryName: '',
+        gauge: buildGaugeData(null, metricKey),
         aria: `${safeSite} · 等待节点数据`
       }];
     }
@@ -136,6 +243,7 @@
         brand,
         countryCode,
         countryName,
+        gauge: buildGaugeData({ ...server, online }, metricKey),
         aria: online
           ? `${title}${countryName ? ` · ${countryName}` : ''} · CPU ${cpuText} · 内存 ${memText} · 下行 ${downText}`
           : `${title}${countryName ? ` · ${countryName}` : ''} · 节点离线`
@@ -198,7 +306,14 @@
   return {
     PILL_CAROUSEL_INTERVAL,
     HIGH_LOAD,
+    PILL_METRICS,
+    NETWORK_ARC_MAX,
     fmtCompactSpeed,
+    fmtCompactSize,
+    normalizePillMetric,
+    networkPercent,
+    gaugeLevel,
+    buildGaugeData,
     orderServersForCarousel,
     buildPillFrames,
     frameKey,

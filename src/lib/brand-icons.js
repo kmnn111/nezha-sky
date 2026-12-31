@@ -5,179 +5,179 @@
   'use strict';
 
   /**
-   * 风格统一的 24×24 线描品牌标志：全部使用 currentColor 绘制，
-   * 由容器决定品牌色（卡片）或纯白（胶囊徽章），不内嵌任何位图与外部资源。
+   * 24×24 官方本色内联品牌标志。每个 SVG 自带品牌配色，
+   * 可直接放在日间 / 夜色玻璃底上，不再依赖容器统一着色。
    */
   const BRANDS = {
     aliyun: {
       label: '阿里云',
       color: '#FF6A00',
-      body: '<path d="M8.6 5.4H6.9a2.3 2.3 0 0 0-2.3 2.3v8.6a2.3 2.3 0 0 0 2.3 2.3h1.7" opacity=".92"/><path d="M15.4 5.4h1.7a2.3 2.3 0 0 1 2.3 2.3v8.6a2.3 2.3 0 0 1-2.3 2.3h-1.7" opacity=".92"/><path d="M8.4 12h7.2" stroke-width="2.1"/>'
+      body: '<g fill="none" stroke="#FF6A00" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 5.9H6.2a2.7 2.7 0 0 0-2.7 2.7v6.8a2.7 2.7 0 0 0 2.7 2.7h2.2" stroke-width="2.35"/><path d="M15.6 5.9h2.2a2.7 2.7 0 0 1 2.7 2.7v6.8a2.7 2.7 0 0 1-2.7 2.7h-2.2" stroke-width="2.35"/><path d="M8.1 12h7.8" stroke-width="2.9"/></g>'
     },
     fnos: {
       label: '飞牛 fnOS',
-      color: '#2563EB',
-      body: '<path d="M4.4 10.6C6.3 6.8 8.9 4.9 12 4.9s5.7 1.9 7.6 5.7"/><path d="M8.2 10.6c.8-1.7 2.1-2.8 3.8-3.3 1.7.5 3 1.6 3.8 3.3" opacity=".55"/><rect x="3.4" y="10.8" width="17.2" height="8.4" rx="2.7"/><path d="M7.3 15h4.9"/><circle cx="16.4" cy="15" r="1" fill="currentColor" stroke="none"/>'
+      color: '#1D63ED',
+      body: '<path fill="#1D63ED" d="M6 8.2c2.1.3 3.8 1.5 4.7 3.5L12 10.4l1.3 1.3c.9-2 2.6-3.2 4.7-3.5.3 2.8-.6 5.1-2.5 6.8v2.8c0 1.8-1.4 3.2-3.2 3.2h-.6c-1.8 0-3.2-1.4-3.2-3.2V15C6.6 13.3 5.7 11 6 8.2Z"/><path fill="none" stroke="#38BDF8" stroke-linecap="round" stroke-width="2.25" d="M3 4.9c2.8.2 5 1.6 6.4 3.8M21 4.9c-2.8.2-5 1.6-6.4 3.8"/><circle cx="9.6" cy="12.8" r=".95" fill="#C7EEFF"/><circle cx="14.4" cy="12.8" r=".95" fill="#C7EEFF"/><path fill="none" stroke="#38BDF8" stroke-linecap="round" stroke-width="1.65" d="M10.3 17.4h3.4"/>'
     },
     ugreen: {
       label: '绿联 NAS',
-      color: '#10B981',
-      body: '<path d="M12 3.4 5.3 6v4.9c0 4.4 2.7 7.7 6.7 9.7 4-2 6.7-5.3 6.7-9.7V6L12 3.4Z"/><path d="M8.7 8.5v4.3a3.3 3.3 0 0 0 6.6 0V8.5" stroke-width="1.9"/>'
+      color: '#00B578',
+      body: '<path fill="#00B578" d="M12 2.4 4.1 5.3v6.1c0 4.9 3.2 8.6 7.9 10.3 4.7-1.7 7.9-5.4 7.9-10.3V5.3L12 2.4Z"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2.25" d="M7.5 7.9v3.7a4.5 4.5 0 0 0 9 0V7.9"/><circle cx="15.7" cy="16.4" r=".62" fill="#B8FFE5"/><circle cx="17.3" cy="16.4" r=".62" fill="#B8FFE5"/>'
     },
     tencent: {
       label: '腾讯云',
-      color: '#2B7FFF',
-      body: '<path d="M7.1 18.2h9.9a3.9 3.9 0 0 0 .8-7.7 5.9 5.9 0 0 0-11.2-1.2 4.6 4.6 0 0 0 .5 8.9Z"/><path d="m9.5 12.7 2.5 2.4 2.5-2.4" stroke-width="1.9"/>'
+      color: '#006EFF',
+      body: '<path fill="#006EFF" d="M6.1 18.4c-2.3-.2-3.9-2-3.8-4.3.2-1.9 1.7-3.3 3.5-3.4.5-3 2.7-5.1 5.6-5.1 2.4 0 4.4 1.4 5.2 3.4.5-.2 1-.3 1.6-.3 2.8 0 5 2 5.2 4.7.2 2.8-1.7 4.9-4.5 5H6.1Z"/><path fill="#4D9BFF" d="M11.6 17.9c3.6 0 6.8-1.9 8.2-5.3.3 2.6-1.6 5.5-4.9 5.5h-3.3Z"/><path fill="none" stroke="#A9D2FF" stroke-linecap="round" stroke-width="1.8" d="M8.7 14.2c1.8 1.5 4.6 1.5 6.3 0"/>'
     },
     huawei: {
       label: '华为云',
-      color: '#E84026',
-      body: '<path d="M12 12c-.2-3 1.2-5.8 3.8-7.3 1 3.1-.2 5.8-3.8 7.3Z"/><path d="M12 12c3-.2 5.8 1.2 7.3 3.8-3.1 1-5.8-.2-7.3-3.8Z"/><path d="M12 12c.2 3-1.2 5.8-3.8 7.3-1-3.1.2-5.8 3.8-7.3Z"/><path d="M12 12c-3 .2-5.8-1.2-7.3-3.8 3.1-1 5.8.2 7.3 3.8Z"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/>'
+      color: '#CF0A2C',
+      body: '<g fill="#CF0A2C" transform="translate(12 12)"><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(45)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(90)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(135)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(180)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(225)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(270)"/><ellipse cx="0" cy="-6.7" rx="1.75" ry="4.05" transform="rotate(315)"/><circle r="2.15"/></g>'
     },
     aws: {
       label: 'AWS',
-      color: '#E8890C',
-      body: '<path d="M7.1 15.4h9.8a3.7 3.7 0 0 0 .8-7.3 5.6 5.6 0 0 0-10.7-1.2 4.4 4.4 0 0 0 .1 8.5Z"/><path d="M7.9 12.6c2.5 1.8 5.7 1.8 8.2 0" stroke-width="1.9"/><path d="m14.7 12.1 1.5.6.1-1.6" stroke-width="1.6"/>'
+      color: '#FF9900',
+      body: '<g fill="none" stroke="#232F3E" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.05"><path d="M3.1 13.5 5.8 6.1l2.7 7.4M4 11.2h3.6"/><path d="m10.2 6.8 1.5 6.2 1.7-4.5 1.7 4.5 1.5-6.2"/><path d="M20.8 7.9c-.7-1.2-2.8-1.1-3 .1-.2 1.3 3.3 1.1 3.3 2.7 0 1.4-2.3 1.8-3.5.7"/></g><path fill="none" stroke="#FF9900" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.15" d="M3.8 16.9c4.8 3.5 11.7 3.5 16.4.4"/><path fill="#FF9900" d="m18 16.5 3.2-.9-1 3.1Z"/>'
     },
     azure: {
       label: 'Azure',
       color: '#0078D4',
-      body: '<path d="M13.5 4.6 5.6 17.6l5.6-1.1 2.3 3.1 5.6-.2-5.6-14.8Z" fill="currentColor" fill-opacity=".16" stroke-width="1.65"/><path d="m11.2 16.5 2.9-5.7 3.3 8.4" opacity=".62"/>'
+      body: '<path fill="#50A0E6" d="M10.4 3.1 4 17.7l4.8-.8L10.4 3.1Z"/><path fill="#0078D4" d="M13.2 7.4 20 20.9 7.2 18.8l5-2.1-3.1-5.4 4.1-3.9Z"/><path fill="#0063B1" d="m12.1 20.5 7.9.4-2.6-2.5-5.3 2.1Z"/>'
     },
     gcp: {
       label: 'Google Cloud',
       color: '#4285F4',
-      body: '<path d="M12 3.4 19.4 7.7v8.6L12 20.6 4.6 16.3V7.7L12 3.4Z"/><path d="M4.9 7.9 12 12l7.1-4.1M12 12v8.2" opacity=".62"/>'
+      body: '<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="M10 6.4A4.9 4.9 0 0 0 4.9 11.2" stroke="#EA4335"/><path d="M10 6.4a4.8 4.8 0 0 1 4.9 1.2" stroke="#4285F4"/><path d="M14.9 7.6a5 5 0 0 1 4.2 4.5 4.5 4.5 0 0 1-2 5.1" stroke="#FBBC05"/><path d="M17.1 17.2H7a4.7 4.7 0 0 1-2.3-5" stroke="#34A853"/></g>'
     },
     cloudflare: {
       label: 'Cloudflare',
       color: '#F38020',
-      body: '<path d="M7 17.8h9.7a3.8 3.8 0 0 0 .7-7.5A5.6 5.6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 17.8Z"/><path d="m12.7 10.2-2.1 3.2h2.9l-2.1 3.2" stroke-width="1.8"/>'
+      body: '<path fill="#F38020" d="M6.6 18.3h10.5a3.5 3.5 0 0 0 .5-7 5.8 5.8 0 0 0-11-2.2 4.7 4.7 0 0 0 0 9.2Z"/><path fill="#FAAE40" d="M13.6 6.3a5.8 5.8 0 0 1 4.4 5.1l-2.4-.1a3.5 3.5 0 0 0-2-5Z"/><path fill="none" stroke="#FFD39B" stroke-linecap="round" stroke-width="1.7" d="M7.7 14.8h6.1"/>'
     },
     oracle: {
       label: 'Oracle 甲骨文',
-      color: '#C74634',
-      body: '<rect x="3.2" y="7.2" width="17.6" height="9.6" rx="4.8"/><path d="M8.2 12h7.6" opacity=".45"/>'
+      color: '#F80000',
+      body: '<rect x="2.5" y="7.1" width="19" height="9.8" rx="4.9" fill="none" stroke="#F80000" stroke-width="2.5"/><path fill="none" stroke="#FF4D4D" stroke-linecap="round" stroke-width="1.4" d="M7.2 10.1h6.4"/>'
     },
     digitalocean: {
       label: 'DigitalOcean',
       color: '#0080FF',
-      body: '<circle cx="12" cy="11.6" r="7.4"/><rect x="4.9" y="14.4" width="3.3" height="3.3" rx=".8" fill="currentColor" stroke="none"/><rect x="8.7" y="16.3" width="2.3" height="2.3" rx=".7" fill="currentColor" stroke="none"/><rect x="4.9" y="18.2" width="1.8" height="1.8" rx=".6" fill="currentColor" stroke="none"/>'
+      body: '<circle cx="12.7" cy="10.6" r="6.9" fill="none" stroke="#0080FF" stroke-width="2.7"/><path fill="#0080FF" d="M2.8 13.1h5.1v5.1H2.8zM8.6 15.6h3.4V19H8.6zM2.8 19h2.5v2.4H2.8z"/>'
     },
     vultr: {
       label: 'Vultr',
       color: '#007BFC',
-      body: '<path d="M4.6 6.4h3.8L12 14.8l3.6-8.4h3.8L12 19.2 4.6 6.4Z"/><path d="M8.6 6.4h6.8" opacity=".55"/>'
+      body: '<path fill="#007BFC" d="M2.8 6.2h5.1L12 14.5l4.1-8.3h5.1L12 20.4 2.8 6.2Z"/><path fill="#43B4FF" d="M8 6.2h8l-4 8.3-4-8.3Z"/>'
     },
     linode: {
       label: 'Linode / Akamai',
       color: '#00A95C',
-      body: '<path d="M12 3.6 18.6 7.6 12 11.6 5.4 7.6 12 3.6Z"/><path d="M5.4 11.8 12 15.8l6.6-4M5.6 16.1l3.7 2.2M18.4 16.1l-3.7 2.2" opacity=".8"/>'
+      body: '<path fill="#00A95C" d="M12 2.6 19.2 6.9 12 11.2 4.8 6.9 12 2.6Z"/><path fill="#19C37D" d="M4.8 10.7 12 15l7.2-4.3-7.2 8.6-7.2-8.6Z"/><path fill="#78E0B8" d="M8.7 16.3 12 18.8l3.3-2.5L12 21.4l-3.3-5.1Z"/>'
     },
     bandwagon: {
       label: '搬瓦工',
       color: '#E07A2D',
-      body: '<path d="M4.2 7.3h2.1l1.9 8h8.9l1.9-6.2H7.2"/><circle cx="9.4" cy="18" r="1.5"/><circle cx="16.2" cy="18" r="1.5"/><path d="M14 7.3v3.4h3.6" opacity=".6"/>'
+      body: '<path fill="#E07A2D" d="M2.8 7.2h3.1l1.8 7.3h10.1l1.6-5.4H8.1l-.8-1.9h13.2l-2.6 9.8H6.2L4.4 9.4H2.8V7.2Z"/><circle cx="9.2" cy="19" r="1.65" fill="#B75319"/><circle cx="16.5" cy="19" r="1.65" fill="#B75319"/><path fill="#FFB06B" d="M9 9.3h9.3l-1.1 3.2H9.8L9 9.3Z"/>'
     },
     dmit: {
       label: 'DMIT',
       color: '#4F46E5',
-      body: '<path d="M12 3.4 19.2 7.4v9.2L12 20.6 4.8 16.6V7.4L12 3.4Z"/><path d="M8.6 15.2V9l3.4 3.6L15.4 9v6.2" stroke-width="1.8"/>'
+      body: '<path fill="#4F46E5" d="M12 2.4 20.4 7.3v9.4L12 21.6 3.6 16.7V7.3L12 2.4Z"/><path fill="#9EA7FF" d="M12 5.2 17.7 8.5 12 11.7 6.3 8.5 12 5.2Z"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.1 15.7V9.7l3.9 3.4 3.9-3.4v6"/>'
     },
     racknerd: {
       label: 'RackNerd',
       color: '#D9484F',
-      body: '<path d="M12 3.2 19.4 7.5v9L12 20.8 4.6 16.5v-9L12 3.2Z"/><path d="M9.4 16.2V8.1h3.1a2.5 2.5 0 0 1 0 5H9.4M12.5 13.1l2.5 3.1" stroke-width="1.75"/>'
+      body: '<rect x="3.1" y="3.1" width="17.8" height="17.8" rx="5" fill="#D9484F"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M8.5 17.3V7h4a3.1 3.1 0 0 1 0 6.2h-4M13.1 13.2l3 4.1"/>'
     },
     synology: {
       label: '群晖 Synology',
-      color: '#1577C6',
-      body: '<rect x="3.8" y="4.2" width="16.4" height="15.6" rx="2.7"/><path d="M12 4.4v15.2M4 12h16" opacity=".75"/><circle cx="7.2" cy="8.2" r="1" fill="currentColor" stroke="none"/><circle cx="16.8" cy="15.8" r="1" fill="currentColor" stroke="none"/>'
+      color: '#0086E5',
+      body: '<rect x="2.8" y="2.8" width="18.4" height="18.4" rx="5.2" fill="#0086E5"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M16.2 8.3c-.8-1.1-2.6-1.5-4-1s-2.4 1.6-2.1 2.8c.3 1.1 1.6 1.6 3.5 2 2.2.5 3.7 1.2 3.7 2.8 0 1.8-2.1 3.1-4.6 3.1-1.8 0-3.4-.6-4.3-1.7"/>'
     },
     qnap: {
       label: '威联通 QNAP',
-      color: '#1B9BD8',
-      body: '<rect x="3.8" y="4" width="14.6" height="14.6" rx="3.2"/><circle cx="10.4" cy="10.8" r="2.7"/><path d="m12.4 12.8 4.9 4.9" stroke-width="1.9"/>'
+      color: '#00A0E9',
+      body: '<rect x="2.8" y="2.8" width="18.4" height="18.4" rx="5.2" fill="#00A0E9"/><circle cx="11.1" cy="11.1" r="4.2" fill="none" stroke="#fff" stroke-width="2.3"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2.5" d="m13.9 13.9 3.8 3.8"/>'
     },
     zspace: {
       label: '极空间',
       color: '#4B6BFB',
-      body: '<rect x="4" y="4" width="16" height="16" rx="4.4"/><path d="M8.4 9h7.2l-7.2 6h7.2" stroke-width="1.85"/>'
+      body: '<rect x="2.9" y="2.9" width="18.2" height="18.2" rx="5.3" fill="#4B6BFB"/><path fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.45" d="M8.1 8.4h7.8l-7.8 7.2h7.8"/>'
     },
     truenas: {
       label: 'TrueNAS',
       color: '#0E86C9',
-      body: '<path d="M12 3.6 19.7 7.8 12 12 4.3 7.8 12 3.6Z"/><path d="M4.3 11.7 12 15.9l7.7-4.2M4.3 15.4 12 19.6l7.7-4.2" opacity=".78"/>'
+      body: '<path fill="#0E86C9" d="M12 2.6 19.4 6.9 12 11.2 4.6 6.9 12 2.6Z"/><path fill="#24A6EA" d="M4.6 10.7 12 15l7.4-4.3L12 20.8l-7.4-10.1Z"/><path fill="#7EE0FF" d="M9 13.2 12 15l3-1.8-3 4.2-3-4.2Z"/>'
     },
     unraid: {
       label: 'Unraid',
       color: '#F15A29',
-      body: '<path d="M5.8 4.6v4.2M5.8 11.6v1.2a6.2 6.2 0 0 0 12.4 0v-1.2M18.2 4.6v4.2" stroke-width="1.85"/><path d="M12 15.8v1.4" opacity=".55"/><circle cx="12" cy="19.4" r=".9" fill="currentColor" stroke="none"/>'
+      body: '<g fill="none" stroke="#F15A29" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M5.3 4.4v5.1M5.3 12v1.5a6.7 6.7 0 0 0 13.4 0V12M18.7 4.4v5.1"/></g><circle cx="12" cy="18.9" r="1.35" fill="#F15A29"/><circle cx="5.3" cy="10.5" r="1.15" fill="#FF9A76"/><circle cx="18.7" cy="10.5" r="1.15" fill="#FF9A76"/>'
     },
     pve: {
       label: 'Proxmox VE',
       color: '#E57000',
-      body: '<path d="M12 3.4 19.4 7.7v8.6L12 20.6 4.6 16.3V7.7L12 3.4Z"/><path d="m8.4 8.7 7.2 6.6M15.6 8.7l-7.2 6.6" stroke-width="1.85"/>'
+      body: '<path fill="#E57000" d="M3.3 5.2 12 11.6V15L3.3 8.6V5.2Z"/><path fill="#FF9B3D" d="M3.3 15.4 12 21.8v-3.4l-8.7-6.4v3.4Z"/><path fill="#C85A00" d="M20.7 5.2 12 11.6V15l8.7-6.4V5.2Z"/><path fill="#E57000" d="M20.7 15.4 12 21.8v-3.4l8.7-6.4v3.4Z"/>'
     },
     esxi: {
       label: 'VMware ESXi',
       color: '#5B7CFA',
-      body: '<rect x="4" y="4" width="6.6" height="6.6" rx="1.7"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.7"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.7"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.7" opacity=".65"/>'
+      body: '<rect x="3" y="3" width="7.6" height="7.6" rx="2.1" fill="#5B7CFA"/><rect x="13.4" y="3" width="7.6" height="7.6" rx="2.1" fill="#8BA3FF"/><rect x="3" y="13.4" width="7.6" height="7.6" rx="2.1" fill="#8BA3FF"/><rect x="13.4" y="13.4" width="7.6" height="7.6" rx="2.1" fill="#3F5DD6"/><circle cx="6.8" cy="6.8" r="1.1" fill="#fff"/><circle cx="17.2" cy="17.2" r="1.1" fill="#fff"/>'
     },
     openwrt: {
       label: 'OpenWrt / iStoreOS',
       color: '#00A6D6',
-      body: '<rect x="3.4" y="13.4" width="17.2" height="6" rx="2.3"/><path d="M7.4 16.4h.01M16.6 16.4h.01" stroke-width="2.1"/><path d="M8.4 10.2a5.4 5.4 0 0 1 7.2 0M5.7 7.4a9.3 9.3 0 0 1 12.6 0" opacity=".8"/>'
+      body: '<rect x="2.6" y="13.5" width="18.8" height="6.9" rx="2.6" fill="#00A6D6"/><circle cx="6.6" cy="16.95" r="1.15" fill="#fff"/><circle cx="10.1" cy="16.95" r="1.15" fill="#B8F1FF"/><path fill="none" stroke="#0089B8" stroke-linecap="round" stroke-width="2" d="M14 17h4.2"/><g fill="none" stroke="#00A6D6" stroke-linecap="round"><path d="M8.2 10.2a5.5 5.5 0 0 1 7.6 0" stroke-width="1.8"/><path d="M5.3 7.3a9.6 9.6 0 0 1 13.4 0" stroke-width="1.8"/><path d="M12 12.4v1.1" stroke-width="2"/></g>'
     },
     raspberry: {
       label: '树莓派',
       color: '#C51A4A',
-      body: '<path d="M12 19.8c-3.8 0-6.8-2.8-6.8-6.5 0-2.5 1.8-4.4 4.2-5.2 1.6-.5 3.6-.5 5.2 0 2.4.8 4.2 2.7 4.2 5.2 0 3.7-3 6.5-6.8 6.5Z"/><path d="M12 8.1V4.2M12 6c1.6-1.4 3.4-1.8 5.2-1.4-.4 1.8-1.8 3-3.8 3.2M12 7.3c-1.3-.8-2.6-1-4-.8.3 1.3 1.2 2.2 2.7 2.5" opacity=".85"/>'
+      body: '<path fill="#6CC04A" d="M11.6 8.7C9.1 8.4 7.2 7.2 6.1 5c2.6-.2 4.5.8 5.7 2.9.9-2.2 2.8-3.5 5.7-3.6-.8 2.5-2.7 3.8-5.9 4.4Z"/><path fill="#C51A4A" d="M12 8.6c-3.6 0-6.8 2.9-6.8 6.4 0 3.7 3 6.4 6.8 6.4s6.8-2.7 6.8-6.4c0-3.5-3.2-6.4-6.8-6.4Z"/><g fill="#F24779"><circle cx="9.3" cy="12.3" r="1.45"/><circle cx="14.7" cy="12.3" r="1.45"/><circle cx="12" cy="15" r="1.45"/><circle cx="8.9" cy="16.4" r="1.4"/><circle cx="15.1" cy="16.4" r="1.4"/></g>'
     },
     ubuntu: {
       label: 'Ubuntu',
       color: '#E95420',
-      body: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="4.2" r="1.45" fill="currentColor" stroke="none"/><circle cx="5.2" cy="16" r="1.45" fill="currentColor" stroke="none"/><circle cx="18.8" cy="16" r="1.45" fill="currentColor" stroke="none"/><path d="M12 8.4V5.7M9.1 13.8l-2.4 1.4M14.9 13.8l2.4 1.4" opacity=".7"/>'
+      body: '<g fill="none" stroke="#E95420" stroke-linecap="round" stroke-width="2.25"><path d="M10.6 5.5A7 7 0 0 0 5 9.8M4.7 14.3a7 7 0 0 0 5.5 4.1M15.5 16.7a7 7 0 0 0 3.8-4.8"/><path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z" stroke-width="1.7"/></g><circle cx="12" cy="4.3" r="1.8" fill="#E95420"/><circle cx="5.6" cy="17" r="1.8" fill="#E95420"/><circle cx="18.4" cy="17" r="1.8" fill="#E95420"/>'
     },
     debian: {
       label: 'Debian',
-      color: '#A80030',
-      body: '<path d="M18.9 5.3c2.4 3 1.6 8.2-2.2 11.4-4 3.2-9.4 3.2-11.4 1-1.6-1.8-.2-4.6 2.8-6 3.2-1.4 6.8-.8 7.8 1.2 1 2-.8 4-3.8 4.4" stroke-width="1.75"/><path d="M19 5.3c-.9-1-2.2-1.2-3.2-.7" opacity=".7"/>'
+      color: '#D70A53',
+      body: '<path fill="none" stroke="#D70A53" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M19.7 5.1c2.1 3.2 1 8-2.8 11.1-4 3.3-9.3 3.4-11.7 1.1-1.9-1.9-.6-4.7 2.6-6.3 3.3-1.6 7.1-1 8.1 1.1 1 2-.6 4.1-3.7 4.4-2.3.2-4-1-3.7-2.6.2-1.3 1.6-2.2 3.3-2"/><path fill="none" stroke="#FF5C93" stroke-linecap="round" stroke-width="1.6" d="M19.5 5.1c-.8-1.1-2.1-1.4-3.3-.9"/>'
     },
     alpine: {
       label: 'Alpine Linux',
       color: '#0D597F',
-      body: '<path d="M3.4 18.6 9.2 6.8l3.4 6.8 2-3.6 5.8 8.6H3.4Z"/><path d="m7.1 11.4 2.1 1.8 1.4-2.6M13.8 12.6l2.4-1.6 1.6 2.4" opacity=".72"/>'
+      body: '<path fill="#0D597F" d="M2.7 19 9.1 5.5l3.7 7.4 2.2-4 6.3 10.1H2.7Z"/><path fill="#4FA3C7" d="m9.1 5.5 3.7 7.4-3.7-2-1.8 3.7L9.1 5.5Z"/><path fill="#083E59" d="m15 8.9 6.3 10.1h-6.7l1.8-3.7-2.8-1.6L15 8.9Z"/>'
     },
     centos: {
       label: 'CentOS / Rocky / Alma',
-      color: '#8B4DB8',
-      body: '<path d="M12 3.6 15 9l5.4 3-5.4 3-3 5.4-3-5.4L3.6 12 9 9l3-5.4Z"/><circle cx="12" cy="12" r="2.1"/>'
+      color: '#932279',
+      body: '<path fill="#932279" d="M12 2.5 15 7.8 9 7.8 12 2.5Z"/><path fill="#EFA724" d="M21.5 12 16.2 15 16.2 9 21.5 12Z"/><path fill="#262577" d="M12 21.5 9 16.2 15 16.2 12 21.5Z"/><path fill="#9CCD2A" d="M2.5 12 7.8 9 7.8 15 2.5 12Z"/><circle cx="12" cy="12" r="3.1" fill="#fff"/><circle cx="12" cy="12" r="1.6" fill="#262577"/>'
     },
     arch: {
       label: 'Arch Linux',
       color: '#1793D1',
-      body: '<path d="M12 3.4 3.6 19.8l4.6-1.4 3.8-7 3.8 7 4.6 1.4L12 3.4Z"/><path d="M12 12.4 9.9 17l2.1-.8 2.1.8-2.1-4.6Z" opacity=".7"/>'
+      body: '<path fill="#1793D1" d="M12 2.5 3.2 20.4l5.1-1.6 3.7-7 3.7 7 5.1 1.6L12 2.5Z"/><path fill="#64C6F2" d="m12 8.2 4.4 8.4-4.4-1.8V8.2Z"/><path fill="#0B5C89" d="m9.1 16.1 2.9-5.3v5.9l-2.9-.6Z"/>'
     },
     windows: {
       label: 'Windows',
       color: '#00A4EF',
-      body: '<path d="M4 6.3 10.9 5.4v6H4V6.3ZM12.6 5.2 20 4.2v7.2h-7.4V5.2ZM4 12.8h6.9v5.7L4 17.7v-4.9ZM12.6 12.8H20v6.1l-7.4-1.1v-5Z" fill="currentColor" stroke="none"/>'
+      body: '<path fill="#00A4EF" d="M2.8 5.2 11.2 4v7.4H2.8V5.2ZM12.8 3.8 21.2 2.6v8.8h-8.4V3.8Z"/><path fill="#50C8FF" d="M2.8 12.6h8.4V20L2.8 18.8v-6.2ZM12.8 12.6h8.4v8.8l-8.4-1.2v-7.6Z"/>'
     },
     macos: {
       label: 'macOS',
       color: '#64748B',
-      body: '<path d="M15.7 12.5c0-2 1.6-3 1.7-3.1-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.6.7 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.4-.1 0-2.4-.9-2.4-3.9Z" fill="currentColor" stroke="none"/><path d="M13.6 5.6c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2Z" fill="currentColor" stroke="none"/>'
+      body: '<path fill="#64748B" d="M15.7 12.5c0-2 1.6-3 1.7-3.1-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.6.7 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.4-.1 0-2.4-.9-2.4-3.9Z"/><path fill="#94A3B8" d="M13.6 5.6c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2Z"/>'
     },
     docker: {
       label: 'Docker',
       color: '#2496ED',
-      body: '<path d="M3.8 14.3c0 2.7 2.2 4.8 5 4.8h6.3c2.8 0 4.8-1.9 4.8-4.8H3.8Z"/><path d="M7 11.4h2.7v2.6H7zM10.1 11.4h2.7v2.6h-2.7zM13.2 11.4h2.7v2.6h-2.7zM10.1 8.4h2.7v2.6h-2.7z" stroke-width="1.45"/>'
+      body: '<path fill="#2496ED" d="M3.1 12.8h18c0 4.6-2.7 7.2-7.4 7.2H8.8c-3 0-5-1.6-5.7-4.4v-2.8Z"/><path fill="#2496ED" d="M18.7 12.8c.8-2.7.2-4.4-1.7-5.2.2 1.6-.2 2.8-1.3 4l2.9 1.2Z"/><g fill="#38BDF8"><rect x="5.1" y="9.6" width="3.1" height="2.7" rx=".45"/><rect x="8.7" y="9.6" width="3.1" height="2.7" rx=".45"/><rect x="12.3" y="9.6" width="3.1" height="2.7" rx=".45"/><rect x="15.9" y="9.6" width="3.1" height="2.7" rx=".45"/></g><g fill="#2496ED"><rect x="8.7" y="6.4" width="3.1" height="2.7" rx=".45"/><rect x="12.3" y="6.4" width="3.1" height="2.7" rx=".45"/><rect x="12.3" y="3.2" width="3.1" height="2.7" rx=".45"/></g><circle cx="6.8" cy="15.2" r=".85" fill="#fff"/>'
     },
     server: {
       label: '通用服务器',
       color: '#5B8DEF',
-      body: '<rect x="4" y="4.4" width="16" height="6" rx="2"/><rect x="4" y="13.6" width="16" height="6" rx="2"/><path d="M8 7.4h.01M8 16.6h.01M12 7.4h4M12 16.6h4"/>'
+      body: '<rect x="3" y="3.6" width="18" height="7.2" rx="2.4" fill="#5B8DEF"/><rect x="3" y="13.2" width="18" height="7.2" rx="2.4" fill="#3F6ED8"/><circle cx="7.2" cy="7.2" r="1.15" fill="#fff"/><circle cx="7.2" cy="16.8" r="1.15" fill="#fff"/><path fill="none" stroke="#CFE2FF" stroke-linecap="round" stroke-width="1.6" d="M11.2 7.2h5.8M11.2 16.8h5.8"/>'
     }
   };
 
@@ -264,20 +264,17 @@
   }
 
   /**
-   * 输出内联品牌 SVG。
-   * options: { tone: 'color' | 'mono', className?: string }
-   * - color: 使用品牌色（节点卡片）
-   * - mono: 继承容器 currentColor（胶囊徽章白色）
+   * 输出官方本色内联品牌 SVG。
+   * options: { className?: string }；图形颜色由每个品牌的矢量定义自带，
+   * 不再通过 tone 或容器 currentColor 改写成单色。
    */
   function brandIconSvg(input, options = {}) {
     const key = typeof input === 'string' && BRANDS[input]
       ? input
       : detectBrand(input);
     const meta = brandMeta(key);
-    const tone = options.tone === 'mono' ? 'mono' : 'color';
     const extraClass = options.className ? ` ${escapeAttr(options.className)}` : '';
-    const style = tone === 'color' ? ` style="color:${meta.color}"` : '';
-    return `<svg class="brand-icon brand-${key}${extraClass}" viewBox="0 0 24 24" data-brand="${key}" aria-hidden="true" focusable="false"${style}>${meta.body}</svg>`;
+    return `<svg class="brand-icon brand-${key}${extraClass}" viewBox="0 0 24 24" data-brand="${key}" aria-hidden="true" focusable="false" style="color:${meta.color}">${meta.body}</svg>`;
   }
 
   return {

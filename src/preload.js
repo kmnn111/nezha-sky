@@ -37,6 +37,9 @@ contextBridge.exposeInMainWorld('nezha', Object.freeze({
   installUpdate: () => ipcRenderer.invoke('update:install'),
   setUpdateSource: url => ipcRenderer.invoke('update:set-source', url),
   onState: callback => subscribe('state:changed', callback),
+  onPillState: callback => subscribe('state:pill', callback),
+  onVisibility: callback => subscribe('win:visibility', callback),
+  onTrim: callback => subscribe('renderer:trim', callback),
   onToast: callback => subscribe('app:toast', callback),
   onUpdateStatus: callback => subscribe('update:status', callback)
 }));
